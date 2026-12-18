@@ -35,7 +35,9 @@ fi
 echo ""
 echo "=== Connection Info ==="
 if [ -f "$CONFIG_DIR/connection-info.txt" ]; then
-    cat "$CONFIG_DIR/connection-info.txt"
+    # Never print the password or access key here: status output gets pasted into chats.
+    grep -Ev '^(Password:|ss://)' "$CONFIG_DIR/connection-info.txt"
+    echo "(password and access key hidden; see $CONFIG_DIR/connection-info.txt)"
 else
     echo "No connection info found. Run setup-vpn.sh first."
 fi

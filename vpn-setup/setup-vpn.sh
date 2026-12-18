@@ -47,7 +47,6 @@ ss-server \
     -m chacha20-ietf-poly1305 \
     -d 8.8.8.8,8.8.4.4 \
     -u \
-    -v \
     > "$LOG_FILE" 2>&1 &
 
 echo $! > "$PID_FILE"

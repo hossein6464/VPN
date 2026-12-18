@@ -1,12 +1,23 @@
-# 🔐 Personal Shadowsocks VPN Server
+# 🔐 Personal VPN Server
 
-A self-hosted [Shadowsocks](https://shadowsocks.org/) VPN server for bypassing internet censorship.
-Uses `shadowsocks-libev` (`ss-server`) — runs natively on macOS, Linux, or Windows (WSL).
+A self-hosted VPN server for getting a family member past internet censorship. Runs natively on
+macOS, Linux, or Windows (WSL2). Three setups live here:
 
-## Why Shadowsocks?
+| Setup | Folder | Use it when |
+|-------|--------|-------------|
+| **VPN3: multi-protocol (sing-box)** | `vpn3-setup/` | **Start here for Iran.** VLESS + REALITY, Hysteria2 and Shadowsocks 2022 from one server, with automatic failover in the client. See [MULTI_SETUP.md](MULTI_SETUP.md). |
+| VPN1: plain Shadowsocks | `vpn-setup/` | Countries with light filtering. Plain Shadowsocks is *not* disguised as HTTPS; filters like Iran's and China's detect and drop it. |
+| VPN2: DNSTT DNS tunnel | `vpn2-setup/` | A slow spare for when ordinary connections are cut. Needs a rented Linux server and a domain. |
 
-Countries like Iran, China, and Russia actively block standard VPN protocols (OpenVPN, WireGuard).
-Shadowsocks disguises traffic as normal HTTPS, making it **extremely hard to detect and block**.
+```bash
+bash vpn3-setup/setup-multi.sh     # recommended
+```
+
+The person connecting uses the Sarv VPN Android app (separate repository) or any client that reads
+`vless://`, `hysteria2://` and `ss://` links. A Persian guide for them is in
+[CLIENT_GUIDE.fa.md](CLIENT_GUIDE.fa.md).
+
+The rest of this file documents VPN1.
 
 ---
 
@@ -114,6 +125,25 @@ Format: `ss://BASE64(method:password)@host:port#name`
 
 ---
 
+## 🌐 VPN2: DNSTT DNS Tunnel (for Iran / censored networks)
+
+Shadowsocks is blocked by DPI in countries like Iran. **DNSTT** tunnels traffic through DNS queries, which bypasses DPI completely.
+
+> 📖 **Full guide**: [DNSTT_SETUP.md](DNSTT_SETUP.md)
+
+**Requirements**: Linux VPS + domain name + Cloudflare DNS
+
+```bash
+# On your Linux VPS:
+sudo bash vpn2-setup/setup-dnstt-server.sh    # Install & configure DNSTT
+sudo bash vpn2-setup/create-ssh-user.sh        # Create SSH user for clients
+sudo bash vpn2-setup/status-dnstt.sh           # Check status
+```
+
+**Client**: NetMod VPN app (Android) with DNSTT + SSH mode.
+
+---
+
 ## 🧪 Testing
 
 ### End-to-end test (on the server machine)
@@ -161,17 +191,23 @@ tail -f ~/.shadowsocks-vpn/ss-server.log
 ## 🏗️ Project Structure
 
 ```
-├── vpn-setup/                 # Shell scripts for server management
+├── vpn-setup/                 # VPN1: Shadowsocks server scripts
 │   ├── setup-vpn.sh            # Setup for macOS / Linux
 │   ├── setup-vpn-windows.sh    # Setup for Windows (WSL2)
 │   ├── start-vpn.sh            # Start the server
 │   ├── stop-vpn.sh             # Stop the server
 │   ├── status-vpn.sh           # Check server status + connections
 │   └── test-native.sh          # End-to-end connectivity test
+├── vpn2-setup/                # VPN2: DNSTT DNS tunnel scripts (for Iran)
+│   ├── setup-dnstt-server.sh   # Install DNSTT on a Linux VPS
+│   ├── create-ssh-user.sh      # Create SSH user for clients
+│   ├── start-dnstt.sh          # Start DNSTT server
+│   ├── stop-dnstt.sh           # Stop DNSTT server
+│   └── status-dnstt.sh         # Check DNSTT status
 ├── app/                        # Kotlin/JVM module (future Android client)
 ├── utils/                      # Shared Kotlin utilities module
 ├── buildSrc/                   # Gradle convention plugins
-├── ANDROID_APP_SPEC.md         # Spec for building an Android Shadowsocks client
+├── DNSTT_SETUP.md              # Complete DNSTT setup guide
 └── gradle/libs.versions.toml   # Dependency version catalog
 ```
 
@@ -209,12 +245,10 @@ Requires **Java 23** (auto-downloaded via Foojay toolchain plugin).
 
 ---
 
-## 📱 Android App (Planned)
+## 📱 Android App
 
-See `ANDROID_APP_SPEC.md` for a full specification to build a custom Android VPN client using:
-- **VpnService** + TUN interface
-- **sslocal** (shadowsocks-rust) + **tun2socks**
-- Jetpack Compose UI
+Sarv VPN (repository `RezaVPN`) connects to all three VPN3 protocols and to VPN1. Paste the contents of
+`~/.sarv-server/client/subscription.txt` into it and tap Connect.
 
 ## License
 

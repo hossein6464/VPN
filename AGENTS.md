@@ -2,25 +2,45 @@
 
 ## Project Overview
 
-Personal Shadowsocks VPN server (`ss-server` via `shadowsocks-libev`) with shell-based setup scripts and a Kotlin/Gradle scaffold for a future Android client. No Docker — runs natively on macOS/Linux and inside WSL2 on Windows.
+Personal VPN server with three approaches for bypassing internet censorship:
+- **VPN3** (`vpn3-setup/`): sing-box multi-protocol server — VLESS+REALITY (TCP 443 + alt port), Hysteria2, Shadowsocks 2022. **The recommended setup for Iran.** Runs on a home machine (residential IP is the point).
+- **VPN1** (`vpn-setup/`): Shadowsocks (`ss-server` via `shadowsocks-libev`) — fast, works in most countries
+- **VPN2** (`vpn2-setup/`): DNSTT DNS tunnel + SSH — bypasses DPI in Iran/China where Shadowsocks is blocked
+
+Plus a Kotlin/Gradle scaffold (`app/` + `utils/`) for a future Android client. No Docker — everything runs natively.
 
 ## Architecture
 
-- **`vpn-setup/`** — Bash scripts that manage the VPN server lifecycle. These are the core of the project:
+- **`vpn-setup/`** — Bash scripts for Shadowsocks VPN server lifecycle (macOS/Linux/WSL2):
   - `setup-vpn.sh` — macOS/Linux: generates config, starts `ss-server`, prints `ss://` link
-  - `setup-vpn-windows.sh` — WSL2: same as above + prints PowerShell firewall commands
+  - `setup-vpn-windows.sh` — WSL2: same + prints PowerShell firewall/portproxy commands
   - `start-vpn.sh` / `stop-vpn.sh` / `status-vpn.sh` — manage a running server
-  - `test-native.sh` — end-to-end test (starts `ss-server` + `ss-local`, curls through SOCKS5)
+  - `test-native.sh` — E2E test: `ss-server` + `ss-local` + curl through SOCKS5
+- **`vpn3-setup/`** — Bash scripts for the sing-box multi-protocol server (macOS/Linux/WSL2):
+  - `lib.sh` / `render.sh` — sourced helpers: state paths, and the *only* place the server config, share links and client profile are generated
+  - `setup-multi.sh` — generates secrets once, writes config, starts, writes the client bundle
+  - `start-multi.sh` / `stop-multi.sh` / `status-multi.sh` — lifecycle; status prints no secrets
+  - `links-multi.sh [host] [--show]` — rebuild client links (after an IP change)
+  - `test-multi.sh` — loopback E2E through all four paths + checks LAN is unreachable through the proxy
+- **`vpn2-setup/`** — Bash scripts for DNSTT DNS tunnel server (Linux VPS only):
+  - `setup-dnstt-server.sh` — wraps [bugfloyd/dnstt-deploy](https://github.com/bugfloyd/dnstt-deploy) with guided setup
+  - `create-ssh-user.sh` — creates SSH users for DNSTT clients
+  - `start-dnstt.sh` / `stop-dnstt.sh` / `status-dnstt.sh` — manage via systemd
 - **`app/`** — Kotlin JVM module (placeholder `main()` using `utils`). Entry: `org.example.app.AppKt`
 - **`utils/`** — Shared Kotlin utilities (`Printer` class using kotlinx-datetime, serialization, coroutines)
-- **`buildSrc/`** — Gradle convention plugin (`kotlin-jvm.gradle.kts`): sets JVM toolchain to Java 23, configures JUnit 5
+- **`buildSrc/`** — Gradle convention plugin (`kotlin-jvm.gradle.kts`): JVM toolchain Java 23, JUnit 5
 
 ## Key Conventions
 
-- **Shell scripts must use LF line endings** — `.gitattributes` enforces `eol=lf` for `*.sh`. This is critical for WSL2 compatibility; CRLF breaks bash.
-- **Server state lives in `~/.shadowsocks-vpn/`** — `server.conf` (port + password), `ss-server.pid`, `ss-server.log`, `connection-info.txt`. Scripts are idempotent: re-running reuses existing config.
-- **No credentials in the repo** — port, password, and `ss://` links are generated at runtime and stored in `~/.shadowsocks-vpn/` only.
-- **Encryption method**: always `chacha20-ietf-poly1305` (hardcoded across all scripts).
+- **Shell scripts must use LF line endings** — `.gitattributes` enforces `eol=lf` for `*.sh`. CRLF breaks bash in WSL2.
+- **VPN1 state**: `~/.shadowsocks-vpn/` — `server.conf`, `ss-server.pid`, `ss-server.log`, `connection-info.txt`. Scripts are idempotent.
+- **VPN3 state**: `~/.sarv-server/` — `state.env` (secrets, ports; chmod 600), `server.json` (regenerated from state on every start), `client/` (links, subscription, sing-box profile, QR codes). Edit `state.env`, never `server.json`.
+- **VPN3 link formats** must stay in step with the Sarv app's parser (`shared/.../ShareLink.kt` in the RezaVPN repo): `vless://…security=reality…`, `hysteria2://…pinPubSHA256=…`, SIP002 `ss://method:pct-encoded-password@…`.
+- **VPN3 must keep the `ip_is_private → reject` route rule**: without it anyone holding a link can reach the home LAN.
+- **VPN2 state**: `~/.dnstt-vpn/` (local) + `/etc/dnstt/` (system). Managed by systemd service `dnstt-server`.
+- **No credentials in repo** — generated at runtime. `README.private.md` is gitignored.
+- **VPN1 cipher**: always `chacha20-ietf-poly1305` (hardcoded in all `vpn-setup/` scripts).
+- **VPN2 tunnel mode**: SSH (not SOCKS). Client app: NetMod VPN (Android) with DNSTT+SSH.
 
 ## Build & Run
 
@@ -35,24 +55,42 @@ Requires Java 23 (auto-provisioned via Foojay toolchain plugin in `settings.grad
 ## VPN Server Commands
 
 ```bash
-bash vpn-setup/setup-vpn.sh           # macOS/Linux: full setup + start
-bash vpn-setup/setup-vpn-windows.sh   # Windows WSL2: full setup + start + firewall instructions
-bash vpn-setup/start-vpn.sh           # Start server (config must exist)
-bash vpn-setup/stop-vpn.sh            # Stop server
-bash vpn-setup/status-vpn.sh          # Check if running
-bash vpn-setup/test-native.sh         # E2E connectivity test
+# VPN1 — Shadowsocks (macOS/Linux/WSL2)
+bash vpn-setup/setup-vpn.sh               # macOS/Linux: full setup + start
+bash vpn-setup/setup-vpn-windows.sh       # WSL2: setup + firewall instructions
+bash vpn-setup/start-vpn.sh              # Start (config must exist)
+bash vpn-setup/stop-vpn.sh               # Stop
+bash vpn-setup/status-vpn.sh             # Status + active connections
+
+# VPN3 — multi-protocol sing-box (macOS/Linux/WSL2)
+bash vpn3-setup/setup-multi.sh           # full setup + start (idempotent)
+bash vpn3-setup/test-multi.sh            # E2E over loopback, all four paths
+bash vpn3-setup/status-multi.sh          # status, no secrets
+bash vpn3-setup/links-multi.sh           # rebuild client files after an IP change
+
+# VPN2 — DNSTT (Linux VPS only, requires root)
+sudo bash vpn2-setup/setup-dnstt-server.sh   # Install DNSTT + generate keys
+sudo bash vpn2-setup/create-ssh-user.sh      # Create SSH user for clients
+sudo bash vpn2-setup/start-dnstt.sh          # Start
+sudo bash vpn2-setup/stop-dnstt.sh           # Stop
+sudo bash vpn2-setup/status-dnstt.sh         # Status + config + public key
 ```
 
 ## Dependencies
 
-- **Runtime**: `shadowsocks-libev` (`ss-server`), `curl`, `openssl` — installed via OS package manager
+- **VPN1 runtime**: `shadowsocks-libev` (`ss-server`), `curl`, `openssl`
+- **VPN3 runtime**: `sing-box` ≥ 1.13 (Homebrew / SagerNet apt repo; installed by the setup script), `openssl`, `curl`; optional `qrencode`
+- **VPN2 runtime**: `dnstt-server` (downloaded by deploy script), `iptables`, `sshd`, `curl` — Linux VPS with systemd
+- **VPN2 external**: Domain name + Cloudflare DNS (A record + NS record)
 - **Kotlin**: version catalog at `gradle/libs.versions.toml` — Kotlin 2.2.20, kotlinx-datetime, kotlinx-serialization-json, kotlinx-coroutines
-- **Gradle**: convention plugin in `buildSrc/` applies to both `app` and `utils`
+- **Gradle**: convention plugin in `buildSrc/` applies to `app` and `utils`
 
 ## Important Patterns
 
-- When adding/editing shell scripts, always ensure LF line endings (the `.gitattributes` handles this in Git, but verify with `file script.sh`)
-- The `setup-vpn*.sh` scripts are the source of truth for the VPN config format — any changes to port/password/cipher must be reflected in `start-vpn.sh` and `test-native.sh` too
-- `ss://` links use the format `ss://BASE64(method:password)@host:port#name`
-- Platform detection in scripts: WSL is detected via `grep -qi microsoft /proc/version`
-
+- When adding/editing shell scripts, always ensure LF line endings (`.gitattributes` handles git, but verify with `file script.sh`)
+- `setup-vpn*.sh` are source of truth for VPN1 config — changes to port/password/cipher must propagate to `start-vpn.sh` and `test-native.sh`
+- `ss://` links use format `ss://BASE64(method:password)@host:port#name`
+- VPN2 scripts are wrappers around `dnstt-deploy` — the upstream script handles binary download, key generation, iptables, and systemd service creation
+- VPN2 requires domain DNS records set up *before* running server setup (A record → server IP, NS record → A record)
+- Platform detection: WSL via `grep -qi microsoft /proc/version`, macOS via `uname == Darwin`
+- All VPN2 scripts require root (`sudo`) — DNSTT binds to privileged port 53

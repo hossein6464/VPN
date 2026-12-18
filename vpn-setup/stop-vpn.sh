@@ -18,10 +18,5 @@ if [ -f "$PID_FILE" ]; then
     fi
     rm -f "$PID_FILE"
 else
-    # Try to find and kill any ss-server process
-    if pkill -f "ss-server" 2>/dev/null; then
-        echo "✅ VPN server stopped"
-    else
-        echo "VPN server was not running"
-    fi
+    echo "VPN server was not running (no PID file)"
 fi
