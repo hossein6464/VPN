@@ -35,8 +35,16 @@ echo "  4. Shadowsocks     tcp+udp/$SS_PORT   ($SS_METHOD)"
 if is_running && command -v lsof >/dev/null 2>&1; then
     echo ""
     echo "=== Connected clients (TCP) ==="
-    lsof -nP -a -p "$(cat "$PID_FILE")" -iTCP 2>/dev/null | grep ESTABLISHED |
-        awk '{print "  " $9}' | sort | uniq -c | head -20 | grep . || echo "  none right now"
+    # Only connections coming in on a VPN port; the server's own outgoing connections
+    # (traffic it carries for clients) are not clients.
+    lsof -nP -a -p "$(cat "$PID_FILE")" -iTCP 2>/dev/null | grep ESTABLISHED | awk -v r="$REALITY_PORT" -v a="$REALITY_ALT_PORT" -v s="$SS_PORT" '
+        { split($9, ends, "->"); lport = ends[1]; sub(/.*:/, "", lport)
+          name = (lport == r) ? "REALITY" : (lport == a) ? "REALITY-alt" : (lport == s) ? "Shadowsocks" : ""
+          if (name == "") next
+          ip = ends[2]; sub(/:[0-9]+$/, "", ip); n[ip " via " name]++ }
+        END { for (k in n) printf "  %-40s %d connection%s\n", k, n[k], (n[k] == 1 ? "" : "s") }' |
+        sort | grep . || echo "  none over TCP right now"
+    echo "  (Hysteria2 uses UDP and is not listed here)"
 fi
 
 echo ""
