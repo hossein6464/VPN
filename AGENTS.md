@@ -24,6 +24,7 @@ Plus a Kotlin/Gradle scaffold (`app/` + `utils/`) for a future Android client. N
   - `test-multi.sh` — loopback E2E through all four paths + checks LAN is unreachable through the proxy
   - `autostart-multi.sh on|off|status` — start at boot: launchd daemon `com.sarv.server` (macOS), systemd `sarv-server.service` with CAP_NET_BIND_SERVICE (Linux). start/stop/status delegate to it when installed
   - `windows/sarv-server.ps1` — native Windows port (PowerShell 5.1+, no WSL): setup/start/stop/status/links/test/uninstall; downloads checksum-pinned sing-box, firewall rules, SYSTEM scheduled task at boot. `windows/*.cmd` are double-click launchers that self-elevate. **Its config/link templates duplicate `render.sh`: change both together**
+- **`SETUP_WINDOWS.md` / `SETUP_MACOS.md` / `SETUP_LINUX.md`** — standalone step-by-step operator guides for VPN3 (router, outside test, moving keys, troubleshooting). Quote script messages exactly; update them when script behaviour or wording changes
 - **`vpn2-setup/`** — Bash scripts for DNSTT DNS tunnel server (Linux VPS only):
   - `setup-dnstt-server.sh` — wraps [bugfloyd/dnstt-deploy](https://github.com/bugfloyd/dnstt-deploy) with guided setup
   - `create-ssh-user.sh` — creates SSH users for DNSTT clients

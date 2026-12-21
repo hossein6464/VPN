@@ -27,6 +27,10 @@ written about this elsewhere comes from VPN sellers; treat it accordingly.
 
 ## Setup
 
+**Step-by-step guides, written to follow on your own:** [Windows](SETUP_WINDOWS.md) ·
+[macOS](SETUP_MACOS.md) · [Linux](SETUP_LINUX.md). They cover the router, testing from outside,
+moving the server and troubleshooting. The summary below is the short version.
+
 The same server runs on Windows, macOS and Linux. The secrets live in one folder, so you can move the
 server to another computer and the links your brother has keep working (see "Moving the server").
 

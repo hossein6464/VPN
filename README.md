@@ -9,7 +9,9 @@ Windows, macOS or Linux. Three setups live here:
 | VPN1: plain Shadowsocks | `vpn-setup/` | Countries with light filtering. Plain Shadowsocks is *not* disguised as HTTPS; filters like Iran's and China's detect and drop it. |
 | VPN2: DNSTT DNS tunnel | `vpn2-setup/` | A slow spare for when ordinary connections are cut. Needs a rented Linux server and a domain. |
 
-Windows: double-click `vpn3-setup\windows\Setup Sarv Server.cmd`. macOS or Linux:
+Step-by-step guides: **[Windows](SETUP_WINDOWS.md)** · **[macOS](SETUP_MACOS.md)** ·
+**[Linux](SETUP_LINUX.md)**. In short, on Windows double-click
+`vpn3-setup\windows\Setup Sarv Server.cmd`; on macOS or Linux:
 
 ```bash
 bash vpn3-setup/setup-multi.sh     # recommended
