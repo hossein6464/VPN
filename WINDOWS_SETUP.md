@@ -1,5 +1,9 @@
 # 🪟 Windows 10 VPN Server Setup — Step by Step
 
+> **For Iran, use the multi-protocol server instead:** double-click
+> `vpn3-setup\windows\Setup Sarv Server.cmd` (no WSL needed). See [MULTI_SETUP.md](MULTI_SETUP.md).
+> This page sets up the older plain-Shadowsocks server (VPN1) through WSL2.
+
 > This guide assumes you have **nothing installed** except IntelliJ IDEA and you've cloned this repo.
 > Follow every step **in order**. Don't skip anything.
 

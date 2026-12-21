@@ -27,24 +27,79 @@ written about this elsewhere comes from VPN sellers; treat it accordingly.
 
 ## Setup
 
-macOS or Linux:
+The same server runs on Windows, macOS and Linux. The secrets live in one folder, so you can move the
+server to another computer and the links your brother has keep working (see "Moving the server").
+
+### Windows 10 or 11 (native, no WSL)
+
+1. Get this repository onto the PC: on GitHub, **Code → Download ZIP**, then right-click the zip →
+   **Extract All**. (Or `git clone` it.)
+2. Open the extracted folder, then `vpn3-setup\windows\`.
+3. Double-click **`Setup Sarv Server.cmd`** and click **Yes** when Windows asks for permission.
+   If SmartScreen says "Windows protected your PC", click **More info → Run anyway**.
+
+That one file does everything: downloads the official sing-box for Windows (checksum-verified), makes
+the secrets, opens Windows Firewall for exactly these ports, registers a hidden background task that
+starts **when Windows starts, before anyone signs in**, restarts the server within 5 minutes if it ever
+stops, and offers to stop the PC sleeping while plugged in. State is kept in
+`C:\ProgramData\Sarv-Server\`, readable by Administrators only.
+
+The other files in that folder:
+
+| Double-click | What it does |
+|---|---|
+| `Sarv Server Status.cmd` | Running? Address changed? Who is connected? |
+| `Test Sarv Server.cmd` | Checks all four paths on this PC |
+| `Show Sarv Links.cmd` | Rebuilds the links (after your IP changed) and prints them |
+| `Sarv Server Start.cmd` / `Sarv Server Stop.cmd` | Stop lasts until the next restart or 5 minutes |
+| `Uninstall Sarv Server.cmd` | Removes the task and firewall rules; keeps the secrets |
+
+From PowerShell (as Administrator) the same script takes options:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File vpn3-setup\windows\sarv-server.ps1 setup -ServerHost yourname.duckdns.org
+powershell -ExecutionPolicy Bypass -File vpn3-setup\windows\sarv-server.ps1 setup -RealitySni www.example.com
+powershell -ExecutionPolicy Bypass -File vpn3-setup\windows\sarv-server.ps1 setup -ImportFrom D:\sarv-server
+```
+
+WSL is no longer needed. It still works, but on Windows 10 it cannot forward UDP, so Hysteria2 would
+not reach it.
+
+### macOS or Linux
 
 ```bash
 bash vpn3-setup/setup-multi.sh
 ```
 
-Windows: open Ubuntu (WSL2) and run the same command. It prints the PowerShell commands Windows needs.
-Windows 11 with mirrored networking carries all four paths; Windows 10 can only forward TCP, so
-Hysteria2 will not work there (the other three will).
+At the end it asks whether to **start the server at boot**; say yes on the machine that will host it.
+You can change that later:
 
-Then, once:
+```bash
+bash vpn3-setup/autostart-multi.sh on     # macOS: launchd daemon; Linux: systemd service
+bash vpn3-setup/autostart-multi.sh off
+```
 
-1. **Forward the four ports** the script prints from your router to this computer.
+On Linux the server binds port 443 without running as root (sing-box gets only that one permission).
+
+### Then, once, on any system
+
+1. **Forward the four ports** the setup prints from your router to this computer.
 2. **Test from outside your home network** (phone on mobile data, Wi-Fi off) before sending anything to Iran.
-3. **Send the client files** in `~/.sarv-server/client/` over Signal or WhatsApp, never SMS or email:
+3. **Send the client files** in the `client` folder over Signal or WhatsApp, never SMS or email:
    `subscription.txt` (one block to paste) or `links.txt`.
 
-## Day to day
+### Moving the server to another computer
+
+Copy the state folder (`~/.sarv-server` on macOS/Linux, `C:\ProgramData\Sarv-Server` on Windows) to the
+new computer over a USB stick, not email or chat. Only `state.env`, `h2-cert.pem` and `h2-key.pem` matter.
+
+- To Windows: put it at `C:\Users\<you>\.sarv-server` and run `Setup Sarv Server.cmd`; it imports it.
+- To macOS/Linux: put it at `~/.sarv-server` and run `setup-multi.sh`.
+
+Then stop the old one, and point the router's port forwards at the new computer. If it is in the same
+house the public address is the same, so nothing needs resending.
+
+## Day to day (macOS / Linux)
 
 ```bash
 bash vpn3-setup/status-multi.sh    # running? address changed? who is connected?
@@ -61,8 +116,9 @@ block; pasting it into Sarv VPN replaces the old servers. To stop this happening
 name (DuckDNS, No-IP) and run `SERVER_HOST=yourname.duckdns.org bash vpn3-setup/setup-multi.sh` once.
 The name itself can be blocked by DNS tampering, so keep the raw IP as a fallback.
 
-**The computer sleeps or reboots.** The server stops. On a Mac the start script holds the machine awake,
-but a closed laptop lid or a power cut still ends it. Start it again with `start-multi.sh`.
+**The computer sleeps or reboots.** With start-at-boot on (always on Windows; `autostart-multi.sh on`
+elsewhere) the server comes back by itself after a reboot, including Windows Update restarts. A sleeping
+computer carries nothing: keep it plugged in, and do not close a laptop lid.
 
 **Everything stops working at once from Iran.** Either the address was blocked or a shutdown is in
 progress. Blocks on an address have been reported to lift after a day to a week. Restarting the modem
@@ -72,8 +128,8 @@ often gets a new address from a home ISP; then run `links-multi.sh`.
 site that is reachable there without a VPN and supports TLS 1.3:
 `REALITY_SNI=www.example.com bash vpn3-setup/setup-multi.sh`, then resend the links.
 
-**Your ISP blocks inbound port 443.** Edit `REALITY_PORT` in `~/.sarv-server/state.env`, run
-`start-multi.sh` after `stop-multi.sh`, then `links-multi.sh`.
+**Your ISP blocks inbound port 443.** Edit `REALITY_PORT` in `state.env`, then on macOS/Linux run
+`stop-multi.sh`, `start-multi.sh` and `links-multi.sh`; on Windows run `Setup Sarv Server.cmd` again.
 
 ## Safety
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# VPN3 — multi-protocol server (sing-box) for macOS, Linux and WSL2.
+# VPN3 — multi-protocol server (sing-box) for macOS and Linux. Windows: vpn3-setup/windows/.
 #
 # One engine, four independent ways in, so one blocked path does not cut the user off:
 #   1. VLESS + REALITY on TCP 443        looks like a normal TLS 1.3 visit to a real website
@@ -46,9 +46,8 @@ else
     SS_METHOD="2022-blake3-aes-128-gcm"
     SS_PASSWORD=$(openssl rand -base64 16)
 
-    # 443 is where real TLS lives. macOS lets ordinary users bind it; Linux needs root.
+    # 443 is where real TLS lives (on Linux, start-multi.sh grants sing-box the right to bind it).
     REALITY_PORT=443
-    if ! is_macos && [ "$(id -u)" != "0" ]; then REALITY_PORT=8443; fi
     if tcp_port_busy "$REALITY_PORT"; then
         warn "TCP $REALITY_PORT is already in use on this computer; using 8443 for the main path."
         REALITY_PORT=8443
@@ -127,26 +126,19 @@ echo ""
 print_client_summary "$HOST"
 echo ""
 if is_wsl; then
-    WSL_IP=$(local_ip)
-    echo "=== WINDOWS: run in PowerShell as Administrator ==="
+    warn "On Windows, the native setup is simpler and more reliable than WSL:"
+    echo "   double-click vpn3-setup\\windows\\Setup Sarv Server.cmd"
+    echo "   It installs sing-box for Windows, opens the firewall, starts at boot, and carries all four"
+    echo "   paths (WSL on Windows 10 cannot forward UDP, so Hysteria2 would not work)."
+    echo "   To keep these links, it imports this server's secrets: copy ~/.sarv-server to"
+    echo "   C:\\Users\\<you>\\.sarv-server first. Then stop this one: bash vpn3-setup/stop-multi.sh"
     echo ""
-    echo "Windows 11 (recommended, forwards TCP and UDP): turn on mirrored networking once."
-    echo "  Add these two lines to %UserProfile%\\.wslconfig, then run: wsl --shutdown"
-    echo "      [wsl2]"
-    echo "      networkingMode=mirrored"
-    echo "  Then allow inbound traffic to WSL:"
-    echo "      Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -DefaultInboundAction Allow"
-    echo ""
-    echo "Windows 10 (TCP only; Hysteria2 will not work, REALITY and Shadowsocks-TCP will):"
-    for p in $REALITY_PORT $REALITY_ALT_PORT $SS_PORT; do
-        echo "      netsh interface portproxy add v4tov4 listenport=$p listenaddress=0.0.0.0 connectport=$p connectaddress=$WSL_IP"
-    done
-    echo "  (the WSL address $WSL_IP changes after a reboot; re-run this script and repeat)"
-    echo ""
-    echo "Both: open the Windows firewall"
-    echo "      netsh advfirewall firewall add rule name=\"Sarv TCP\" dir=in action=allow protocol=TCP localport=$REALITY_PORT,$REALITY_ALT_PORT,$SS_PORT"
-    echo "      netsh advfirewall firewall add rule name=\"Sarv UDP\" dir=in action=allow protocol=UDP localport=$H2_PORT,$SS_PORT"
-    echo ""
+elif ! autostart_installed && [ -t 0 ]; then
+    read -r -p "Start the server automatically when this computer boots? [Y/n] " ANSWER
+    case "$ANSWER" in
+        ""|[Yy]*) bash "$DIR/autostart-multi.sh" on; echo "" ;;
+        *) echo "Turn it on later with: bash vpn3-setup/autostart-multi.sh on"; echo "" ;;
+    esac
 fi
 echo "Check it end to end on this computer:  bash vpn3-setup/test-multi.sh"
 echo "Status:                                bash vpn3-setup/status-multi.sh"

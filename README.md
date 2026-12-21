@@ -1,13 +1,15 @@
 # 🔐 Personal VPN Server
 
 A self-hosted VPN server for getting a family member past internet censorship. Runs natively on
-macOS, Linux, or Windows (WSL2). Three setups live here:
+Windows, macOS or Linux. Three setups live here:
 
 | Setup | Folder | Use it when |
 |-------|--------|-------------|
 | **VPN3: multi-protocol (sing-box)** | `vpn3-setup/` | **Start here for Iran.** VLESS + REALITY, Hysteria2 and Shadowsocks 2022 from one server, with automatic failover in the client. See [MULTI_SETUP.md](MULTI_SETUP.md). |
 | VPN1: plain Shadowsocks | `vpn-setup/` | Countries with light filtering. Plain Shadowsocks is *not* disguised as HTTPS; filters like Iran's and China's detect and drop it. |
 | VPN2: DNSTT DNS tunnel | `vpn2-setup/` | A slow spare for when ordinary connections are cut. Needs a rented Linux server and a domain. |
+
+Windows: double-click `vpn3-setup\windows\Setup Sarv Server.cmd`. macOS or Linux:
 
 ```bash
 bash vpn3-setup/setup-multi.sh     # recommended

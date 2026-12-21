@@ -12,9 +12,14 @@ fi
 . "$STATE_FILE"
 
 if is_running; then
-    ok "RUNNING (PID $(cat "$PID_FILE"), sing-box $(sing-box version 2>/dev/null | awk 'NR==1 {print $3}'))"
+    ok "RUNNING (PID $(server_pid), sing-box $(sing-box version 2>/dev/null | awk 'NR==1 {print $3}'))"
 else
     echo "❌ NOT running. Start with: bash vpn3-setup/start-multi.sh"
+fi
+if autostart_installed; then
+    echo "   Start at boot: on"
+elif ! is_wsl; then
+    echo "   Start at boot: off (turn on: bash vpn3-setup/autostart-multi.sh on)"
 fi
 
 HOST=$(public_host)
@@ -37,7 +42,7 @@ if is_running && command -v lsof >/dev/null 2>&1; then
     echo "=== Connected clients (TCP) ==="
     # Only connections coming in on a VPN port; the server's own outgoing connections
     # (traffic it carries for clients) are not clients.
-    lsof -nP -a -p "$(cat "$PID_FILE")" -iTCP 2>/dev/null | grep ESTABLISHED | awk -v r="$REALITY_PORT" -v a="$REALITY_ALT_PORT" -v s="$SS_PORT" '
+    lsof -nP -a -p "$(server_pid)" -iTCP 2>/dev/null | grep ESTABLISHED | awk -v r="$REALITY_PORT" -v a="$REALITY_ALT_PORT" -v s="$SS_PORT" '
         { split($9, ends, "->"); lport = ends[1]; sub(/.*:/, "", lport)
           name = (lport == r) ? "REALITY" : (lport == a) ? "REALITY-alt" : (lport == s) ? "Shadowsocks" : ""
           if (name == "") next

@@ -16,12 +16,14 @@ Plus a Kotlin/Gradle scaffold (`app/` + `utils/`) for a future Android client. N
   - `setup-vpn-windows.sh` — WSL2: same + prints PowerShell firewall/portproxy commands
   - `start-vpn.sh` / `stop-vpn.sh` / `status-vpn.sh` — manage a running server
   - `test-native.sh` — E2E test: `ss-server` + `ss-local` + curl through SOCKS5
-- **`vpn3-setup/`** — Bash scripts for the sing-box multi-protocol server (macOS/Linux/WSL2):
+- **`vpn3-setup/`** — scripts for the sing-box multi-protocol server (Bash for macOS/Linux, PowerShell for Windows):
   - `lib.sh` / `render.sh` — sourced helpers: state paths, and the *only* place the server config, share links and client profile are generated
   - `setup-multi.sh` — generates secrets once, writes config, starts, writes the client bundle
   - `start-multi.sh` / `stop-multi.sh` / `status-multi.sh` — lifecycle; status prints no secrets
   - `links-multi.sh [host] [--show]` — rebuild client links (after an IP change)
   - `test-multi.sh` — loopback E2E through all four paths + checks LAN is unreachable through the proxy
+  - `autostart-multi.sh on|off|status` — start at boot: launchd daemon `com.sarv.server` (macOS), systemd `sarv-server.service` with CAP_NET_BIND_SERVICE (Linux). start/stop/status delegate to it when installed
+  - `windows/sarv-server.ps1` — native Windows port (PowerShell 5.1+, no WSL): setup/start/stop/status/links/test/uninstall; downloads checksum-pinned sing-box, firewall rules, SYSTEM scheduled task at boot. `windows/*.cmd` are double-click launchers that self-elevate. **Its config/link templates duplicate `render.sh`: change both together**
 - **`vpn2-setup/`** — Bash scripts for DNSTT DNS tunnel server (Linux VPS only):
   - `setup-dnstt-server.sh` — wraps [bugfloyd/dnstt-deploy](https://github.com/bugfloyd/dnstt-deploy) with guided setup
   - `create-ssh-user.sh` — creates SSH users for DNSTT clients
@@ -32,9 +34,10 @@ Plus a Kotlin/Gradle scaffold (`app/` + `utils/`) for a future Android client. N
 
 ## Key Conventions
 
+- **`.cmd` files must use CRLF** (`.gitattributes` enforces it); keep `sarv-server.ps1` ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI) and write files from it with UTF-8 no BOM + LF.
 - **Shell scripts must use LF line endings** — `.gitattributes` enforces `eol=lf` for `*.sh`. CRLF breaks bash in WSL2.
 - **VPN1 state**: `~/.shadowsocks-vpn/` — `server.conf`, `ss-server.pid`, `ss-server.log`, `connection-info.txt`. Scripts are idempotent.
-- **VPN3 state**: `~/.sarv-server/` — `state.env` (secrets, ports; chmod 600), `server.json` (regenerated from state on every start), `client/` (links, subscription, sing-box profile, QR codes). Edit `state.env`, never `server.json`.
+- **VPN3 state**: `~/.sarv-server/` (Windows: `C:\ProgramData\Sarv-Server\`, Administrators-only ACL; same `state.env` format, so state moves between OSes) — `state.env` (secrets, ports; chmod 600), `server.json` (regenerated from state on every start), `client/` (links, subscription, sing-box profile, QR codes). Edit `state.env`, never `server.json`.
 - **VPN3 link formats** must stay in step with the Sarv app's parser (`shared/.../ShareLink.kt` in the RezaVPN repo): `vless://…security=reality…`, `hysteria2://…pinPubSHA256=…`, SIP002 `ss://method:pct-encoded-password@…`.
 - **VPN3 must keep the `ip_is_private → reject` route rule**: without it anyone holding a link can reach the home LAN.
 - **VPN2 state**: `~/.dnstt-vpn/` (local) + `/etc/dnstt/` (system). Managed by systemd service `dnstt-server`.
@@ -62,11 +65,12 @@ bash vpn-setup/start-vpn.sh              # Start (config must exist)
 bash vpn-setup/stop-vpn.sh               # Stop
 bash vpn-setup/status-vpn.sh             # Status + active connections
 
-# VPN3 — multi-protocol sing-box (macOS/Linux/WSL2)
+# VPN3 — multi-protocol sing-box (macOS/Linux; Windows: double-click vpn3-setup\windows\Setup Sarv Server.cmd)
 bash vpn3-setup/setup-multi.sh           # full setup + start (idempotent)
 bash vpn3-setup/test-multi.sh            # E2E over loopback, all four paths
 bash vpn3-setup/status-multi.sh          # status, no secrets
 bash vpn3-setup/links-multi.sh           # rebuild client files after an IP change
+bash vpn3-setup/autostart-multi.sh on    # start at boot (launchd / systemd)
 
 # VPN2 — DNSTT (Linux VPS only, requires root)
 sudo bash vpn2-setup/setup-dnstt-server.sh   # Install DNSTT + generate keys

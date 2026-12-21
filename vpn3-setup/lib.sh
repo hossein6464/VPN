@@ -73,8 +73,37 @@ local_ip() {
     fi
 }
 
-is_running() {
-    [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null
+# Start-at-boot service (autostart-multi.sh). When installed, the service manager owns the process.
+SERVICE_LABEL="com.sarv.server"                               # macOS launchd
+LAUNCHD_PLIST="/Library/LaunchDaemons/$SERVICE_LABEL.plist"
+SYSTEMD_UNIT="/etc/systemd/system/sarv-server.service"        # Linux systemd
+
+autostart_installed() {
+    if is_macos; then [ -f "$LAUNCHD_PLIST" ]; else [ -f "$SYSTEMD_UNIT" ]; fi
+}
+
+# PID of the running server, however it was started (by start-multi.sh or by the service manager).
+server_pid() {
+    if [ -f "$PID_FILE" ] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+        cat "$PID_FILE"; return
+    fi
+    pgrep -f "^[^ ]*sing-box run -c $SERVER_JSON( |\$)" 2>/dev/null | head -1
+}
+
+is_running() { [ -n "$(server_pid)" ]; }
+
+# Linux only lets root bind ports below 1024. Instead of running as root, grant sing-box that one
+# capability (the systemd service grants it by itself).
+ensure_low_port_ok() {
+    local port="$1" bin
+    is_macos && return 0
+    [ "$port" -ge 1024 ] && return 0
+    [ "$(id -u)" = "0" ] && return 0
+    bin=$(readlink -f "$(command -v sing-box)")
+    getcap "$bin" 2>/dev/null | grep -q cap_net_bind_service && return 0
+    echo "Port $port needs permission on Linux; granting it to sing-box (asks for your password)..."
+    sudo setcap cap_net_bind_service=+ep "$bin" ||
+        fail "Could not allow port $port. Run as root, or set REALITY_PORT=8443 in $STATE_FILE"
 }
 
 # True when something is already listening on TCP port $1.
