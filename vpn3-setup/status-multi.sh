@@ -25,6 +25,12 @@ fi
 HOST=$(public_host)
 echo ""
 echo "Public address: $HOST    Local address: $(local_ip)"
+if [ -f "$STATE_DIR/ddns.env" ]; then
+    DDNS_NAME=$(awk -F'"' '/^DUCKDNS_DOMAIN=/ {print $2}' "$STATE_DIR/ddns.env")
+    echo "Dynamic DNS: $DDNS_NAME.duckdns.org   last update: $(cat "$STATE_DIR/ddns.last" 2>/dev/null || echo never)"
+else
+    echo "Dynamic DNS: off (links break when your home IP changes; bash vpn3-setup/ddns-multi.sh setup)"
+fi
 if [ -f "$CLIENT_DIR/links.txt" ] && ! grep -q "@$HOST:" "$CLIENT_DIR/links.txt"; then
     warn "The public address changed since the links were made."
     echo "   Run: bash vpn3-setup/links-multi.sh   and send the new links."

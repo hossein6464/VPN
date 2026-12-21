@@ -61,7 +61,7 @@ The other files in that folder:
 From PowerShell (as Administrator) the same script takes options:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File vpn3-setup\windows\sarv-server.ps1 setup -ServerHost yourname.duckdns.org
+powershell -ExecutionPolicy Bypass -File vpn3-setup\windows\sarv-server.ps1 ddns
 powershell -ExecutionPolicy Bypass -File vpn3-setup\windows\sarv-server.ps1 setup -RealitySni www.example.com
 powershell -ExecutionPolicy Bypass -File vpn3-setup\windows\sarv-server.ps1 setup -ImportFrom D:\sarv-server
 ```
@@ -116,9 +116,10 @@ bash vpn3-setup/links-multi.sh     # rebuild the client files, e.g. after your I
 ## Things that will go wrong, and what to do
 
 **Your home IP changes.** `status-multi.sh` warns when it has. Run `links-multi.sh` and send the new
-block; pasting it into Sarv VPN replaces the old servers. To stop this happening, get a free dynamic-DNS
-name (DuckDNS, No-IP) and run `SERVER_HOST=yourname.duckdns.org bash vpn3-setup/setup-multi.sh` once.
-The name itself can be blocked by DNS tampering, so keep the raw IP as a fallback.
+block; pasting it into Sarv VPN replaces the old servers. To stop this happening, set up a free DuckDNS
+name once: `bash vpn3-setup/ddns-multi.sh setup` (Windows: `Set Up DuckDNS.cmd`). It keeps the name
+pointing at your home every 5 minutes and switches the links to the name. The name itself can be
+blocked by DNS tampering, so keep the raw IP as a fallback (`links-multi.sh <ip>`).
 
 **The computer sleeps or reboots.** With start-at-boot on (always on Windows; `autostart-multi.sh on`
 elsewhere) the server comes back by itself after a reboot, including Windows Update restarts. A sleeping

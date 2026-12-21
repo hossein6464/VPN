@@ -226,10 +226,50 @@ nothing works, see "Works at home but not from outside" under Troubleshooting.
 3. Log in and run `bash vpn3-setup/status-multi.sh`. It should say **RUNNING** and
    **Start at boot: on**.
 
-## Step 13: Send the links to your brother
+## Step 13: Set up DuckDNS (recommended)
 
-- **If you moved the keys in Step 4**, he needs nothing new, provided your home's public address is the
-  same. `status-multi.sh` warns you if it is not.
+Your home's public IP address changes from time to time (after a router restart, or when your ISP
+feels like it). Every time it does, the links stop working until you send new ones, which is hard to
+do while Iran's internet is disrupted. A free **DuckDNS name** fixes that: the links use a name like
+`myhome.duckdns.org`, and this computer keeps the name pointing at your home every 5 minutes.
+
+1. Go to **https://www.duckdns.org** and sign in (with Google, GitHub or another account it offers).
+2. Under **domains**, type a name and click **add domain**. Pick something that says nothing about you
+   or your brother (not your name, not "vpn"). Only lowercase letters, numbers and `-`.
+3. At the top of the page, next to **token**, copy the token (it looks like `a1b2c3d4-...`). Keep it
+   private: it controls the name.
+4. Run:
+
+   ```bash
+   bash vpn3-setup/ddns-multi.sh setup
+   ```
+
+   It asks for your password once, to install the updater.
+5. Type the name (just the part before `.duckdns.org`) and press Enter, then paste the token and press
+   Enter. The token stays hidden while you type or paste.
+6. You should see:
+
+   ```
+   myhome.duckdns.org now points at 203.0.113.45
+   It is updated every 5 minutes and at boot.
+   The links now use myhome.duckdns.org instead of the IP address.
+   ```
+
+The links have changed this once, so send the new ones in the next step (`bash vpn3-setup/links-multi.sh --show`). From then on
+they keep working when your IP changes.
+
+**Moving from another computer that already used DuckDNS?** Turn it off on the old one first
+(on a Mac or Linux: `bash vpn3-setup/ddns-multi.sh off`; on Windows: run `sarv-server.ps1 ddns-off` in an Administrator PowerShell (see the Windows guide)), then do this step on the new one with the same name and token. Your brother's links stay
+the same if the name is the same.
+
+**One caveat:** if Iran ever blocks or tampers with DuckDNS names, name-based links stop resolving
+while the raw IP still works. Keep a backup: see "If the DuckDNS name stops working in Iran" under
+Troubleshooting.
+
+## Step 14: Send the links to your brother
+
+- **If you moved the keys in Step 4** and did not just switch to DuckDNS in Step 13, he needs
+  nothing new, provided your home's public address is the same. `status-multi.sh` warns you if it is not.
 - **Otherwise**, send him the links (Step 11 puts them on the clipboard) over **Signal or WhatsApp,
   never SMS or email**. In Sarv VPN he taps **Paste links**, then **Automatic**, then **Connect**. On
   an iPhone he can paste them into Streisand, V2Box or Hiddify. The Persian guide for him is
@@ -244,7 +284,8 @@ Then delete the links from your own chats.
 Run these from `~/VPN` in Terminal.
 
 ```bash
-bash vpn3-setup/status-multi.sh          # running? address changed? who is connected?
+bash vpn3-setup/status-multi.sh          # running? address changed? DuckDNS updating? who is connected?
+bash vpn3-setup/ddns-multi.sh status     # DuckDNS name and its last update
 bash vpn3-setup/test-multi.sh            # checks all four paths on this Mac
 bash vpn3-setup/links-multi.sh --show    # rebuild the links with the current address and print them
 bash vpn3-setup/stop-multi.sh            # stop (comes back at the next boot)
@@ -258,11 +299,10 @@ To get the latest scripts later: `cd ~/VPN && git pull`, then run `setup-multi.s
 
 ## Changing settings
 
-**Use a name instead of the raw IP** (so links survive IP changes; get a free name at
-https://www.duckdns.org and set up its updater on this Mac):
+**DuckDNS name:** see Step 13. To stop using it (the links go back to the raw IP, so resend them):
 
 ```bash
-SERVER_HOST=yourname.duckdns.org bash vpn3-setup/setup-multi.sh
+bash vpn3-setup/ddns-multi.sh off
 ```
 
 **Change the website REALITY imitates** (if REALITY alone stops working in Iran; pick a big site that
@@ -272,7 +312,7 @@ opens in Iran without a VPN and supports TLS 1.3):
 REALITY_SNI=www.example.com bash vpn3-setup/setup-multi.sh
 ```
 
-After either one, resend the links.
+After changing the website, resend the links.
 
 **Change a port:** `open -e ~/.sarv-server/state.env`, change `REALITY_PORT=` (or another `_PORT=`
 line), save, then run `bash vpn3-setup/stop-multi.sh && bash vpn3-setup/start-multi.sh && bash vpn3-setup/links-multi.sh`.
@@ -292,6 +332,7 @@ bash vpn3-setup/autostart-multi.sh off
 | Keys and settings | `~/.sarv-server/state.env` (and `h2-cert.pem`, `h2-key.pem`) |
 | Links, subscription, client profile, QR codes | `~/.sarv-server/client/` (`open ~/.sarv-server/client`) |
 | Server log | `~/.sarv-server/sing-box.log` |
+| DuckDNS settings and last result | `~/.sarv-server/ddns.env`, `~/.sarv-server/ddns.last` |
 | Start-at-boot service | `/Library/LaunchDaemons/com.sarv.server.plist` |
 
 ---
@@ -313,8 +354,21 @@ server works on 8443, but 443 disguises better. Find the program with
 program. Read the whole log with `tail -50 ~/.sarv-server/sing-box.log`.
 
 **Status says "The public address changed since the links were made."** Your home internet address
-changed. Run `bash vpn3-setup/links-multi.sh` and send the new links. A DuckDNS name (see "Changing
-settings") stops this from happening.
+changed. Run `bash vpn3-setup/links-multi.sh` and send the new links. Setting up DuckDNS (Step
+13) stops this from happening.
+
+**"DuckDNS refused the update."** The name is not in your DuckDNS account, or the token is wrong. Check
+both at https://www.duckdns.org (copy the token again; type only the part before `.duckdns.org`).
+
+**Status shows "Dynamic DNS" with an old last update, or an error.** This computer could not reach
+DuckDNS (check the internet), or the token was regenerated on the DuckDNS site. Run
+`bash vpn3-setup/ddns-multi.sh setup` again with the current token.
+
+**If the DuckDNS name stops working in Iran** (all four paths fail for your brother while your phone
+test on mobile data still works), Iran may be tampering with the name. Send him links that use the raw
+IP as a backup: `bash vpn3-setup/links-multi.sh <your public IP> --show` (the IP is in
+`status-multi.sh`'s "last update" line). They have the same server names, so pasting them replaces the name-based
+ones on his phone. Afterwards run `bash vpn3-setup/links-multi.sh` to put the name-based files back.
 
 **Works at home but not from outside.**
 1. Check each rule in Step 10: right ports, right protocol (TCP vs UDP), right Mac address.
@@ -354,6 +408,7 @@ Ports and keys are new: update the router (Step 10) and send the new links.
 ## Removing it completely
 
 ```bash
+bash vpn3-setup/ddns-multi.sh off
 bash vpn3-setup/autostart-multi.sh off
 bash vpn3-setup/stop-multi.sh
 rm -rf ~/.sarv-server

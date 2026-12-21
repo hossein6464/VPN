@@ -168,10 +168,44 @@ nothing works, see "Works at home but not from outside" under Troubleshooting.
 3. Sign in and double-click **`Sarv Server Status.cmd`**. It should say **RUNNING** and
    **Start at boot: on**.
 
-## Step 10: Send the links to your brother
+## Step 10: Set up DuckDNS (recommended)
 
-- **If you moved the keys in Step 3**, he needs nothing new, provided your home's public address is the
-  same. `Sarv Server Status.cmd` warns you if it is not.
+Your home's public IP address changes from time to time (after a router restart, or when your ISP
+feels like it). Every time it does, the links stop working until you send new ones, which is hard to
+do while Iran's internet is disrupted. A free **DuckDNS name** fixes that: the links use a name like
+`myhome.duckdns.org`, and this computer keeps the name pointing at your home every 5 minutes.
+
+1. Go to **https://www.duckdns.org** and sign in (with Google, GitHub or another account it offers).
+2. Under **domains**, type a name and click **add domain**. Pick something that says nothing about you
+   or your brother (not your name, not "vpn"). Only lowercase letters, numbers and `-`.
+3. At the top of the page, next to **token**, copy the token (it looks like `a1b2c3d4-...`). Keep it
+   private: it controls the name.
+4. Double-click **`Set Up DuckDNS.cmd`** in `C:\VPN-main\vpn3-setup\windows\` and click Yes. (To paste in that black window, right-click.)
+5. Type the name (just the part before `.duckdns.org`) and press Enter, then paste the token and press
+   Enter. The token stays hidden while you type or paste.
+6. You should see:
+
+   ```
+   myhome.duckdns.org now points at 203.0.113.45
+   It is updated every 5 minutes and when Windows starts.
+   The links now use myhome.duckdns.org instead of the IP address.
+   ```
+
+The links have changed this once, so send the new ones in the next step (`Show Sarv Links.cmd`). From then on
+they keep working when your IP changes.
+
+**Moving from another computer that already used DuckDNS?** Turn it off on the old one first
+(on a Mac or Linux: `bash vpn3-setup/ddns-multi.sh off`; on Windows: `powershell -ExecutionPolicy Bypass -File "C:\VPN-main\vpn3-setup\windows\sarv-server.ps1" ddns-off` in an Administrator PowerShell), then do this step on the new one with the same name and token. Your brother's links stay
+the same if the name is the same.
+
+**One caveat:** if Iran ever blocks or tampers with DuckDNS names, name-based links stop resolving
+while the raw IP still works. Keep a backup: see "If the DuckDNS name stops working in Iran" under
+Troubleshooting.
+
+## Step 11: Send the links to your brother
+
+- **If you moved the keys in Step 3** and did not just switch to DuckDNS in Step 10, he needs nothing
+  new, provided your home's public address is the same. `Sarv Server Status.cmd` warns you if it is not.
 - **Otherwise**, send him the four links from `Show Sarv Links.cmd`, over **Signal or WhatsApp,
   never SMS or email**. In Sarv VPN he taps **Paste links**, then **Automatic**, then **Connect**.
   On an iPhone he can paste them into Streisand, V2Box or Hiddify. The Persian guide for him is
@@ -187,7 +221,8 @@ Everything is in `C:\VPN-main\vpn3-setup\windows\`. Each file asks for Administr
 
 | Double-click | What it does |
 |---|---|
-| `Sarv Server Status.cmd` | Running? Has your public address changed? Who is connected right now? |
+| `Sarv Server Status.cmd` | Running? Has your public address changed? DuckDNS updating? Who is connected right now? |
+| `Set Up DuckDNS.cmd` | Sets up (or changes) the DuckDNS name; see Step 10 |
 | `Test Sarv Server.cmd` | Checks all four paths on this PC |
 | `Show Sarv Links.cmd` | Rebuilds the links with the current public address and prints them |
 | `Sarv Server Stop.cmd` | Stops it **for up to 5 minutes**; it comes back by itself (see Uninstall to stop it for good) |
@@ -202,11 +237,10 @@ You do not need to do anything after Windows Update restarts; the server comes b
 These need an **Administrator PowerShell**: right-click the **Start** button → **Terminal (Admin)** or
 **Windows PowerShell (Admin)**. Each command re-runs setup with the same keys.
 
-**Use a name instead of the raw IP** (so links survive IP changes; get a free name at
-https://www.duckdns.org and install its updater on this PC):
+**DuckDNS name:** see Step 10. To stop using it (the links go back to the raw IP, so resend them):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "C:\VPN-main\vpn3-setup\windows\sarv-server.ps1" setup -ServerHost yourname.duckdns.org
+powershell -ExecutionPolicy Bypass -File "C:\VPN-main\vpn3-setup\windows\sarv-server.ps1" ddns-off
 ```
 
 **Change the website REALITY imitates** (if REALITY alone stops working in Iran; pick a big site that
@@ -237,6 +271,7 @@ administrator), open `C:\ProgramData\Sarv-Server\state.env`, change `REALITY_POR
 | Server log | `C:\ProgramData\Sarv-Server\sing-box.log` |
 | sing-box program | `C:\ProgramData\Sarv-Server\bin\sing-box.exe` |
 | Auto-start | Task Scheduler → Task Scheduler Library → **Sarv VPN Server** |
+| DuckDNS updater | Task Scheduler → **Sarv DuckDNS**; settings in `C:\ProgramData\Sarv-Server\ddns.env`, last result in `ddns.last` |
 | Firewall rules | Windows Defender Firewall → Inbound Rules → group **Sarv VPN Server** |
 
 `C:\ProgramData` is hidden: type the path into File Explorer's address bar. If Explorer says you do
@@ -270,7 +305,22 @@ port taken by another program. Run `Sarv Server Status.cmd`, or read `sing-box.l
 
 **Status says "The public address changed since the links were made."** Your home internet address
 changed (it happens after router restarts or ISP maintenance). Run `Show Sarv Links.cmd` and send the
-new links. A DuckDNS name (see "Changing settings") stops this from happening.
+new links. Setting up DuckDNS (Step 10) stops this from happening.
+
+**"DuckDNS refused the update."** The name is not in your DuckDNS account, or the token is wrong. Check
+both at https://www.duckdns.org (copy the token again; type only the part before `.duckdns.org`).
+
+**Status shows "Dynamic DNS" with an old last update, or an error.** The PC could not reach DuckDNS
+(check the internet), or the token was regenerated on the DuckDNS site. Run `Set Up DuckDNS.cmd`
+again with the current token.
+
+**If the DuckDNS name stops working in Iran** (all four paths fail for your brother while your phone
+test on mobile data still works), Iran may be tampering with the name. Send him links that use the raw
+IP as a backup: in an Administrator PowerShell run
+`powershell -ExecutionPolicy Bypass -File "C:\VPN-main\vpn3-setup\windows\sarv-server.ps1" links -Show -ServerHost <your public IP>`
+(the public IP is in `Sarv Server Status.cmd`'s "last update" line). Pasting them adds nothing
+twice: they have the same server names, so they replace the name-based ones on his phone. Afterwards
+run `Show Sarv Links.cmd` to put the name-based files back.
 
 **Works at home but not from outside.**
 1. Check each rule in Step 7: right ports, right protocol (TCP vs UDP), right PC address.
