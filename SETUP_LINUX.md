@@ -293,6 +293,12 @@ Troubleshooting.
 
 Then delete the links from your own chats.
 
+Ask him to turn on Android's kill switch once, so nothing goes out unprotected while the VPN
+reconnects: Settings → Network & internet → VPN → ⚙️ next to Sarv VPN → turn on **Always-on VPN**
+and **Block connections without VPN**. The Persian guide has the steps, including Samsung's menu
+names. With it on, apps he set to bypass the VPN (bank apps) get no internet until he turns
+**Block connections without VPN** off again.
+
 ---
 
 ## Day to day
