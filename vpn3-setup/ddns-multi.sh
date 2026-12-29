@@ -16,17 +16,11 @@
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/lib.sh"
+. "$DIR/schedule.sh"
 
 DDNS_ENV="$STATE_DIR/ddns.env"
 DDNS_SCRIPT="$STATE_DIR/ddns-update.sh"
 DDNS_LAST="$STATE_DIR/ddns.last"
-DDNS_LABEL="com.sarv.ddns"
-DDNS_PLIST="/Library/LaunchDaemons/$DDNS_LABEL.plist"
-DDNS_SERVICE="/etc/systemd/system/sarv-ddns.service"
-DDNS_TIMER="/etc/systemd/system/sarv-ddns.timer"
-CRON_TAG="# sarv-ddns"
-
-has_systemd() { command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; }
 
 # Sets SERVER_HOST in state.env (the address the links use), keeping everything else.
 set_server_host() {
@@ -58,89 +52,6 @@ echo "$NOW $IP ${R:-no answer}" > "$D/ddns.last"
 [ "$R" = "OK" ]
 EOF
     chmod 700 "$DDNS_SCRIPT"
-}
-
-install_schedule() {
-    if is_macos; then
-        local plist
-        plist=$(mktemp)
-        cat > "$plist" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>Label</key><string>$DDNS_LABEL</string>
-    <key>UserName</key><string>$(id -un)</string>
-    <key>ProgramArguments</key>
-    <array><string>/bin/sh</string><string>$DDNS_SCRIPT</string></array>
-    <key>RunAtLoad</key><true/>
-    <key>StartInterval</key><integer>300</integer>
-</dict>
-</plist>
-EOF
-        plutil -lint "$plist" >/dev/null || { rm -f "$plist"; fail "generated launchd file is invalid"; }
-        sudo launchctl bootout "system/$DDNS_LABEL" 2>/dev/null
-        sudo install -m 644 -o root -g wheel "$plist" "$DDNS_PLIST" || { rm -f "$plist"; fail "could not install $DDNS_PLIST"; }
-        rm -f "$plist"
-        sudo launchctl bootstrap system "$DDNS_PLIST" || fail "launchd could not load the updater"
-    elif has_systemd; then
-        local svc tmr
-        svc=$(mktemp); tmr=$(mktemp)
-        cat > "$svc" <<EOF
-[Unit]
-Description=Sarv: update the DuckDNS name
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-User=$(id -un)
-ExecStart=/bin/sh $DDNS_SCRIPT
-EOF
-        cat > "$tmr" <<EOF
-[Unit]
-Description=Sarv: update the DuckDNS name every 5 minutes
-
-[Timer]
-OnBootSec=30s
-OnUnitActiveSec=5min
-
-[Install]
-WantedBy=timers.target
-EOF
-        sudo install -m 644 "$svc" "$DDNS_SERVICE" && sudo install -m 644 "$tmr" "$DDNS_TIMER" ||
-            { rm -f "$svc" "$tmr"; fail "could not install the systemd timer"; }
-        rm -f "$svc" "$tmr"
-        sudo systemctl daemon-reload
-        sudo systemctl enable --now sarv-ddns.timer >/dev/null 2>&1 || fail "systemd could not start the timer"
-    else
-        command -v crontab >/dev/null 2>&1 || fail "No systemd and no cron: run 'bash $0 update' every few minutes yourself"
-        { crontab -l 2>/dev/null | grep -v "$CRON_TAG"; echo "*/5 * * * * /bin/sh $DDNS_SCRIPT $CRON_TAG"; } | crontab - ||
-            fail "could not add the cron job"
-    fi
-}
-
-remove_schedule() {
-    if is_macos; then
-        if [ -f "$DDNS_PLIST" ]; then
-            sudo launchctl bootout "system/$DDNS_LABEL" 2>/dev/null
-            sudo rm -f "$DDNS_PLIST"
-        fi
-    elif [ -f "$DDNS_TIMER" ]; then
-        sudo systemctl disable --now sarv-ddns.timer >/dev/null 2>&1
-        sudo rm -f "$DDNS_SERVICE" "$DDNS_TIMER"
-        sudo systemctl daemon-reload
-    fi
-    if command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -q "$CRON_TAG"; then
-        crontab -l 2>/dev/null | grep -v "$CRON_TAG" | crontab -
-    fi
-}
-
-schedule_installed() {
-    if is_macos; then [ -f "$DDNS_PLIST" ]
-    elif [ -f "$DDNS_TIMER" ]; then true
-    else command -v crontab >/dev/null 2>&1 && crontab -l 2>/dev/null | grep -q "$CRON_TAG"
-    fi
 }
 
 case "${1:-status}" in
@@ -180,7 +91,7 @@ case "${1:-status}" in
         fi
         ok "$NAME.duckdns.org now points at $(awk '{print $3}' "$DDNS_LAST")"
 
-        [ -n "${SARV_NO_SCHEDULE:-}" ] || install_schedule   # SARV_NO_SCHEDULE: testing only
+        [ -n "${SARV_NO_SCHEDULE:-}" ] || schedule_install ddns "update the DuckDNS name" "$DDNS_SCRIPT"   # SARV_NO_SCHEDULE: testing only
         ok "It is updated every 5 minutes and at boot."
 
         if [ "${SERVER_HOST:-}" != "$NAME.duckdns.org" ]; then
@@ -200,11 +111,11 @@ case "${1:-status}" in
         if [ ! -f "$DDNS_ENV" ]; then echo "Dynamic DNS: off (turn on: bash $0 setup)"; exit 0; fi
         . "$DDNS_ENV"
         echo "Dynamic DNS: $DUCKDNS_DOMAIN.duckdns.org"
-        if schedule_installed; then echo "  Updates every 5 minutes: on"; else warn "Updates every 5 minutes: off (run setup again)"; fi
+        if schedule_installed ddns; then echo "  Updates every 5 minutes: on"; else warn "Updates every 5 minutes: off (run setup again)"; fi
         echo "  Last update: $(cat "$DDNS_LAST" 2>/dev/null || echo never)"
         ;;
     off)
-        remove_schedule
+        schedule_remove ddns
         rm -f "$DDNS_ENV" "$DDNS_SCRIPT" "$DDNS_LAST"
         load_state
         if [[ "${SERVER_HOST:-}" == *.duckdns.org ]]; then

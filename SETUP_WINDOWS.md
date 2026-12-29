@@ -45,19 +45,20 @@ On the **old computer**, the keys are in the folder `.sarv-server` in your home 
 - **Mac:** in Finder press **Cmd + Shift + G**, type `~/.sarv-server`, press Enter.
 - **Linux:** `~/.sarv-server` (show hidden files with Ctrl + H).
 
-Copy these three files onto a **USB stick**. Do not email them or send them through a chat app: they
+Copy these files onto a **USB stick**. Do not email them or send them through a chat app: they
 are the keys to your connection.
 
 - `state.env`
 - `h2-cert.pem`
 - `h2-key.pem`
+- `updates.env` and `updates-key.pem`, if they are there (link updates)
 
 On the **Windows PC**:
 
 1. Open File Explorer and go to `C:\Users\<your name>` (type `%USERPROFILE%` in the address bar).
 2. Create a new folder named **`.sarv-server`** (with the dot at the front). If Windows refuses the
    name, type `.sarv-server.` (with a dot at the end too); Windows removes the last dot.
-3. Copy the three files from the USB stick into that folder.
+3. Copy the files from the USB stick into that folder.
 
 Setup finds them there and imports them in Step 4. Afterwards you can delete that folder and wipe the
 USB stick; setup keeps its own protected copy.
@@ -202,11 +203,37 @@ the same if the name is the same.
 while the raw IP still works. Keep a backup: see "If the DuckDNS name stops working in Iran" under
 Troubleshooting.
 
-## Step 11: Send the links to your brother
+## Step 11: Turn on link updates (recommended)
+
+DuckDNS covers a new IP address. It does not cover a blocked port, new keys or a blocked DuckDNS name.
+With link updates on, this computer leaves its current links, **encrypted and signed**, on four public
+message servers (ntfy). When Sarv VPN cannot connect, it looks there, takes the new links and tries
+again by itself.
+
+1. Double-click **`Turn On Link Updates.cmd`** in `C:\VPN-main\vpn3-setup\windows\` and click Yes.
+2. Each of the four places should say `ok`. One that fails is not a problem; it is tried again later.
+3. Send the links as in Step 12. There is now a **fifth line that starts with `sarv://`**. It tells the
+   app where to look, so send all the lines.
+
+**He needs Sarv VPN 1.2.0 or newer.** Older versions ignore the fifth line, so after he updates the app
+he has to paste the links once more.
+
+Good to know:
+
+- The message servers see an encrypted message and this computer's address, nothing else. Nobody else
+  can put links in the app: it accepts only what was signed with the key on this computer.
+- They keep a message for about 12 hours. If this computer is off longer than that, there is nothing to
+  find until it is back on.
+- They may be blocked in Iran too. That is why there are four, and why the app also checks while it is
+  connected.
+- **Only one computer should do this.** If you move the server, turn it off on the old one (in an Administrator PowerShell: `powershell -ExecutionPolicy Bypass -File "C:\VPN-main\vpn3-setup\windows\sarv-server.ps1" updates-off`),
+  bring `updates.env` and `updates-key.pem` along (Step 3), and do this step on the new one.
+
+## Step 12: Send the links to your brother
 
 - **If you moved the keys in Step 3** and did not just switch to DuckDNS in Step 10, he needs nothing
   new, provided your home's public address is the same. `Sarv Server Status.cmd` warns you if it is not.
-- **Otherwise**, send him the four links from `Show Sarv Links.cmd`, over **Signal or WhatsApp,
+- **Otherwise**, send him all the links from `Show Sarv Links.cmd`, over **Signal or WhatsApp,
   never SMS or email**. In Sarv VPN he taps **Paste links**, then **Automatic**, then **Connect**.
   On an iPhone he can paste them into Streisand, V2Box or Hiddify. The Persian guide for him is
   [CLIENT_GUIDE.fa.md](CLIENT_GUIDE.fa.md).
@@ -229,6 +256,7 @@ Everything is in `C:\VPN-main\vpn3-setup\windows\`. Each file asks for Administr
 |---|---|
 | `Sarv Server Status.cmd` | Running? Has your public address changed? DuckDNS updating? Who is connected right now? |
 | `Set Up DuckDNS.cmd` | Sets up (or changes) the DuckDNS name; see Step 10 |
+| `Turn On Link Updates.cmd` | Lets the app pick up new links by itself; see Step 11 |
 | `Test Sarv Server.cmd` | Checks all four paths on this PC |
 | `Show Sarv Links.cmd` | Rebuilds the links with the current public address and prints them |
 | `Sarv Server Stop.cmd` | Stops it **for up to 5 minutes**; it comes back by itself (see Uninstall to stop it for good) |
@@ -278,6 +306,7 @@ administrator), open `C:\ProgramData\Sarv-Server\state.env`, change `REALITY_POR
 | sing-box program | `C:\ProgramData\Sarv-Server\bin\sing-box.exe` |
 | Auto-start | Task Scheduler → Task Scheduler Library → **Sarv VPN Server** |
 | DuckDNS updater | Task Scheduler → **Sarv DuckDNS**; settings in `C:\ProgramData\Sarv-Server\ddns.env`, last result in `ddns.last` |
+| Link updates | Task Scheduler → **Sarv Link Updates**; settings in `C:\ProgramData\Sarv-Server\updates.env`, signing key in `updates-key.pem`, last result in `updates.last` |
 | Firewall rules | Windows Defender Firewall → Inbound Rules → group **Sarv VPN Server** |
 
 `C:\ProgramData` is hidden: type the path into File Explorer's address bar. If Explorer says you do
@@ -328,6 +357,21 @@ IP as a backup: in an Administrator PowerShell run
 twice: they have the same server names, so they replace the name-based ones on his phone. Afterwards
 run `Show Sarv Links.cmd` to put the name-based files back.
 
+**Your brother cannot connect, or it is slow.** Ask him to open **Settings → Test and report** in Sarv VPN
+(1.2.0 or newer) and send you the result. It has no addresses or keys in it. How to read it:
+
+| The report says | Likely reason |
+|---|---|
+| `port does not answer` on every path | The server is off, the port rules are wrong, or the address is blocked. Test from your own phone on mobile data to tell which |
+| `port answers but nothing gets through` | That path is being filtered. Others may still work |
+| `STALLS` | That path is being throttled |
+| `no reply over UDP` | UDP is blocked on that network; common, and the other paths cover it |
+| `Server name lookup: FAILED` or `DIFFERENT` | The DuckDNS name is blocked or tampered with |
+| `Internet without VPN: no answer` | Google is not reachable from there at all, perhaps a shutdown |
+
+**Link updates say a place "did not accept the last message".** It is tried again every 30 minutes. One
+working place is enough. If none works, check the internet connection, then turn link updates on again.
+
 **Works at home but not from outside.**
 1. Check each rule in Step 7: right ports, right protocol (TCP vs UDP), right PC address.
 2. Check the PC's address has not changed (Step 6).
@@ -357,9 +401,13 @@ If the links leak to someone you do not trust, make new keys. Everyone, includin
 the new links afterwards.
 
 1. Run `Uninstall Sarv Server.cmd`.
-2. Delete `C:\ProgramData\Sarv-Server\state.env` (click Continue if asked for permission).
-3. Run `Setup Sarv Server.cmd`. Ports and keys are new: update the router (Step 7) and send the new
-   links.
+2. Delete `state.env`, `updates.env` and `updates-key.pem` in `C:\ProgramData\Sarv-Server\` (click
+   Continue if asked for permission). Also delete the folder `C:\Users\<your name>\.sarv-server` if you
+   made it in Step 3, or setup imports the old keys again.
+3. Run `Setup Sarv Server.cmd`. Ports and keys are new: update the router (Step 7).
+4. If you use link updates, run `Turn On Link Updates.cmd` again.
+5. Send the new links **by hand**. Link updates cannot do it this time: whoever has the old links could
+   read them there too.
 
 ## Removing it completely
 

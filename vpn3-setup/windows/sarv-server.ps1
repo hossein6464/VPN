@@ -24,13 +24,14 @@
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File sarv-server.ps1 setup
     powershell -ExecutionPolicy Bypass -File sarv-server.ps1 ddns
+    powershell -ExecutionPolicy Bypass -File sarv-server.ps1 updates
     powershell -ExecutionPolicy Bypass -File sarv-server.ps1 setup -ServerHost my.ddns.net
     powershell -ExecutionPolicy Bypass -File sarv-server.ps1 status
     powershell -ExecutionPolicy Bypass -File sarv-server.ps1 links -Show
 #>
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'start', 'stop', 'restart', 'status', 'links', 'test', 'uninstall', 'ddns', 'ddns-off')]
+    [ValidateSet('setup', 'start', 'stop', 'restart', 'status', 'links', 'test', 'uninstall', 'ddns', 'ddns-off', 'updates', 'updates-off')]
     [string]$Command = 'setup',
     # Address clients dial (a dynamic-DNS name is best). Saved for later runs.
     [string]$ServerHost = '',
@@ -41,6 +42,8 @@ param(
     # DuckDNS name (the part before .duckdns.org) and token, for the ddns command. Asked if missing.
     [string]$DuckDomain = '',
     [string]$DuckToken = '',
+    # Public ntfy servers where the updates command leaves the links, separated by spaces.
+    [string]$UpdatePlaces = '',
     # Print the links (they contain the secrets).
     [switch]$Show,
     # Answer yes to every question (for unattended runs).
@@ -82,6 +85,12 @@ $DdnsEnv    = Join-Path $StateDir 'ddns.env'
 $DdnsScript = Join-Path $StateDir 'ddns-update.ps1'
 $DdnsLast   = Join-Path $StateDir 'ddns.last'
 $DdnsTask   = 'Sarv DuckDNS'
+$UpdatesEnv    = Join-Path $StateDir 'updates.env'
+$UpdatesKey    = Join-Path $StateDir 'updates-key.pem'
+$UpdatesScript = Join-Path $StateDir 'updates-send.ps1'
+$UpdatesLast   = Join-Path $StateDir 'updates.last'
+$UpdatesSent   = Join-Path $StateDir 'updates.sent'
+$UpdatesTask   = 'Sarv Link Updates'
 
 if ($IsWin) {
     $SingBox = Join-Path $BinDir 'sing-box.exe'
@@ -386,6 +395,10 @@ function Write-ClientBundle([string]$HostName, [string]$Name = 'Sarv') {
     $script:LinkSs = "ss://${SS_METHOD}:$(ConvertTo-UrlEncoded $SS_PASSWORD)@${HostName}:$SS_PORT#$Name-4-Shadowsocks"
 
     $links = "$LinkReality`n$LinkRealityAlt`n$LinkH2`n$LinkSs`n"
+    # Link updates: a fifth line that tells the Sarv app where to look for newer links. Other apps,
+    # and older Sarv versions, skip it.
+    $feed = Get-UpdatesLink
+    if ($feed) { $links += "$feed`n" }
     Write-TextFile (Join-Path $ClientDir 'links.txt') $links
     Write-TextFile (Join-Path $ClientDir 'subscription.txt') ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($links)))
 
@@ -471,8 +484,8 @@ function Write-ClientSummary([string]$HostName) {
     Write-Host "  TCP+UDP $SS_PORT  Shadowsocks 2022"
     Write-Host ''
     Write-Host 'Send to the person connecting (over Signal/WhatsApp, never SMS):'
-    Write-Host "  $ClientDir\links.txt             four links, one per path"
-    Write-Host "  $ClientDir\subscription.txt      same four as one pasteable block"
+    Write-Host "  $ClientDir\links.txt             the links, one per path"
+    Write-Host "  $ClientDir\subscription.txt      the same links as one pasteable block"
     Write-Host "  $ClientDir\sing-box-client.json  one profile with automatic failover"
     Write-Host ''
     Write-Host 'These files contain the server secrets. Do not post them anywhere public.'
@@ -531,7 +544,7 @@ function Import-State {
     if (-not $src) { return }
     if (-not (Test-Path (Join-Path $src 'state.env'))) { Fail "No state.env in $src" }
     if ((Test-Path $StateFile) -and -not (Confirm-Step "Replace this computer's server secrets with the ones in $src")) { return }
-    foreach ($f in 'state.env', 'h2-cert.pem', 'h2-key.pem') {
+    foreach ($f in 'state.env', 'h2-cert.pem', 'h2-key.pem', 'updates.env', 'updates-key.pem') {
         $p = Join-Path $src $f
         if (Test-Path $p) {
             # Normalize line endings: a state.env edited in Notepad must still work on Linux/macOS.
@@ -751,6 +764,274 @@ function Invoke-DdnsOff {
     }
 }
 
+# ---------------------------------------------------------------- link updates (same as updates-multi.sh)
+
+# The message format is shared with updates-multi.sh and the Sarv app (UpdateFeed.kt,
+# FeedCrypto.kt): change them together.
+#   SARV1.<public key>.<encrypted links>.<signature>   each part base64
+# RSA-2048 signature (SHA-256, PKCS#1 v1.5) over the first three parts; AES-256-CBC in OpenSSL's
+# "Salted__" layout with PBKDF2-SHA256, 10000 rounds.
+
+# Reading and writing RSA keys by hand: Windows PowerShell 5.1 cannot load PEM keys. Used by this
+# script and by the sender below.
+$RsaHelpers = @'
+function Join-Der([byte]$Tag, [byte[]]$Body) {
+    $n = $Body.Length
+    if ($n -lt 0x80) { $head = [byte[]]@($Tag, $n) }
+    elseif ($n -lt 0x100) { $head = [byte[]]@($Tag, 0x81, $n) }
+    else { $head = [byte[]]@($Tag, 0x82, ($n -shr 8), ($n -band 0xff)) }
+    return , [byte[]]($head + $Body)
+}
+function Join-DerInt([byte[]]$Value) {
+    $i = 0; while ($i -lt $Value.Length - 1 -and $Value[$i] -eq 0) { $i++ }
+    $v = [byte[]]$Value[$i..($Value.Length - 1)]
+    if ($v[0] -band 0x80) { $v = [byte[]](@([byte]0) + $v) }
+    return , (Join-Der 0x02 $v)
+}
+# SubjectPublicKeyInfo, byte for byte what "openssl rsa -pubout -outform DER" writes.
+function Get-RsaSpki($P) {
+    $pkcs1 = Join-Der 0x30 ([byte[]]((Join-DerInt $P.Modulus) + (Join-DerInt $P.Exponent)))
+    $alg = [byte[]]@(0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00)
+    return , (Join-Der 0x30 ([byte[]]($alg + (Join-Der 0x03 ([byte[]](@([byte]0) + $pkcs1))))))
+}
+function New-Rsa([int]$Bits) {
+    if ($env:OS -eq 'Windows_NT') { return New-Object Security.Cryptography.RSACng $Bits }
+    return [Security.Cryptography.RSA]::Create($Bits)
+}
+'@
+. ([scriptblock]::Create($RsaHelpers))
+
+$UpdatesSender = $RsaHelpers + "`n" + @'
+# Sarv: leaves this server's current links, signed and encrypted, where the app looks for them.
+# Generated by sarv-server.ps1; runs every 5 minutes and sends only after a change or every 3 hours
+# (the places forget messages after about 12). "now" as the first argument sends regardless.
+$force = ($args.Count -gt 0 -and $args[0] -eq 'now')
+$d = Split-Path -Parent $MyInvocation.MyCommand.Path
+$utf8 = New-Object Text.UTF8Encoding $false
+function Stop-With([string]$Text, [int]$Code) {
+    [IO.File]::WriteAllText((Join-Path $d 'updates.last'), "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $Text`n", $utf8)
+    exit $Code
+}
+function Get-Hex([string]$Text) {
+    -join ([Security.Cryptography.SHA256]::Create().ComputeHash($utf8.GetBytes($Text)) | ForEach-Object { $_.ToString('x2') })
+}
+function Read-Settings([string]$File) {
+    $h = @{}
+    foreach ($l in Get-Content (Join-Path $d $File)) { if ($l -match '^([A-Z0-9_]+)="?([^"]*)"?$') { $h[$Matches[1]] = $Matches[2] } }
+    return $h
+}
+function Read-RsaKey([string]$Path) {
+    $m = [regex]::Match([IO.File]::ReadAllText($Path), '-----BEGIN (RSA )?PRIVATE KEY-----(.*?)-----END', 'Singleline')
+    $b = [Convert]::FromBase64String(($m.Groups[2].Value -replace '\s', ''))
+    $script:pos = 0
+    function Read-Item {
+        $tag = $b[$script:pos]; $len = [int]$b[$script:pos + 1]; $script:pos += 2
+        if ($len -band 0x80) {
+            $n = $len -band 0x7f; $len = 0
+            for ($k = 0; $k -lt $n; $k++) { $len = ($len -shl 8) -bor $b[$script:pos + $k] }
+            $script:pos += $n
+        }
+        return @{ Tag = $tag; Body = $script:pos; End = $script:pos + $len }
+    }
+    [void](Read-Item)                                                  # the outer sequence
+    $v = Read-Item; $script:pos = $v.End                               # version
+    if (-not $m.Groups[1].Success) {                                   # PKCS#8 wraps the same key
+        $a = Read-Item; $script:pos = $a.End; [void](Read-Item); [void](Read-Item)
+        $v = Read-Item; $script:pos = $v.End
+    }
+    $ints = @()
+    for ($i = 0; $i -lt 8; $i++) {
+        $t = Read-Item; $script:pos = $t.End
+        $s = $t.Body; while ($s -lt $t.End - 1 -and $b[$s] -eq 0) { $s++ }
+        $ints += , [byte[]]$b[$s..($t.End - 1)]
+    }
+    # .NET wants every part at its full length.
+    $size = $ints[0].Length; $half = $size / 2
+    $lens = @($size, $ints[1].Length, $size, $half, $half, $half, $half, $half)
+    for ($i = 0; $i -lt 8; $i++) {
+        if ($ints[$i].Length -lt $lens[$i]) { $ints[$i] = [byte[]]((New-Object byte[] ($lens[$i] - $ints[$i].Length)) + $ints[$i]) }
+    }
+    $p = New-Object Security.Cryptography.RSAParameters
+    $p.Modulus = $ints[0]; $p.Exponent = $ints[1]; $p.D = $ints[2]; $p.P = $ints[3]; $p.Q = $ints[4]
+    $p.DP = $ints[5]; $p.DQ = $ints[6]; $p.InverseQ = $ints[7]
+    return $p
+}
+function New-Message([string]$Plain) {
+    $key = Read-RsaKey (Join-Path $d 'updates-key.pem')
+    $salt = New-Object byte[] 8
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($salt)
+    $kdf = New-Object Security.Cryptography.Rfc2898DeriveBytes ($utf8.GetBytes($c.UPDATES_SECRET), $salt, 10000, [Security.Cryptography.HashAlgorithmName]::SHA256)
+    $aes = [Security.Cryptography.Aes]::Create()
+    $aes.Mode = 'CBC'; $aes.Padding = 'PKCS7'
+    $aes.Key = $kdf.GetBytes(32); $aes.IV = $kdf.GetBytes(16)
+    $in = $utf8.GetBytes($Plain)
+    $ct = $aes.CreateEncryptor().TransformFinalBlock($in, 0, $in.Length)
+    $body = [Convert]::ToBase64String([byte[]]([Text.Encoding]::ASCII.GetBytes('Salted__') + $salt + $ct))
+    $head = "SARV1.$([Convert]::ToBase64String((Get-RsaSpki $key))).$body"
+    $rsa = New-Rsa 2048
+    $rsa.ImportParameters($key)
+    $sig = $rsa.SignData($utf8.GetBytes($head), [Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+    return "$head.$([Convert]::ToBase64String($sig))"
+}
+
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = 'SilentlyContinue'
+$c = Read-Settings 'updates.env'
+$linksFile = Join-Path $d 'client/links.txt'
+if (-not (Test-Path $linksFile)) { Stop-With 'no links yet; run setup first' 1 }
+$ip = ''
+foreach ($u in 'https://api.ipify.org', 'https://ifconfig.me/ip') {
+    try { $ip = (Invoke-RestMethod -Uri $u -TimeoutSec 10 -UseBasicParsing).ToString().Trim() } catch { }
+    if ($ip -match '^\d{1,3}(\.\d{1,3}){3}$') { break }
+}
+if ($ip -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { Stop-With 'could not detect the public IP (no internet?)' 1 }
+
+$links = ([IO.File]::ReadAllText($linksFile) -replace "`r", '').TrimEnd("`n")
+# Links made with the raw address go stale when it changes; put in the one of this moment.
+if (-not (Read-Settings 'state.env').SERVER_HOST) {
+    $m = [regex]::Match($links, '(?m)^vless://[^@\n]*@([0-9.]+):')
+    if ($m.Success) { $links = $links.Replace("@$($m.Groups[1].Value):", "@${ip}:") }
+}
+$hash = Get-Hex "$ip`n$links"
+$now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+$topic = 'sarv-' + (Get-Hex "sarv-topic:$($c.UPDATES_SECRET)").Substring(0, 32)
+
+# One "place hash time" line per place: which links it has, and since when.
+$sentFile = Join-Path $d 'updates.sent'
+$sent = @{}
+if (Test-Path $sentFile) {
+    foreach ($l in Get-Content $sentFile) { $f = $l -split ' '; if ($f.Count -eq 3) { $sent[$f[0]] = $f } }
+}
+$places = @($c.UPDATES_PLACES -split '\s+' | Where-Object { $_ })
+$message = ''
+foreach ($place in $places) {
+    $f = $sent[$place]
+    if (-not $force -and $f) {
+        $age = $now - [long]$f[2]
+        if ($f[1] -eq 'failed' -and $age -lt 1800) { continue }
+        if ($f[1] -eq $hash -and $age -lt 10800) { continue }
+    }
+    if (-not $message) {
+        try { $message = New-Message "SARV-LINKS 1`ntime=$now`nip=$ip`n$links`n" }
+        catch { Stop-With "could not sign or encrypt the links: $($_.Exception.Message)" 1 }
+        if ($message.Length -gt 4000) { Stop-With "the links are too long to send ($($message.Length) characters)" 1 }
+    }
+    try {
+        Invoke-RestMethod -Method Post -Uri "https://$place/$topic" -Body $message -Headers @{ Firebase = 'no' } `
+            -ContentType 'text/plain' -TimeoutSec 15 -UseBasicParsing | Out-Null
+        $sent[$place] = @($place, $hash, "$now")
+    } catch { $sent[$place] = @($place, 'failed', "$now") }
+}
+[IO.File]::WriteAllText($sentFile, ((($places | Where-Object { $sent[$_] } | ForEach-Object { $sent[$_] -join ' ' }) -join "`n") + "`n"), $utf8)
+$good = @($places | Where-Object { $sent[$_] -and $sent[$_][1] -eq $hash }).Count
+if ($good -gt 0) { $code = 0 } else { $code = 1 }
+Stop-With "current links are at $good of $($places.Count) places" $code
+'@
+
+$UpdatesDefaultPlaces = 'ntfy.sh ntfy.adminforge.de ntfy.hostux.net ntfy.tedomum.fr'
+
+function Read-UpdatesEnv {
+    $h = @{}
+    if (Test-Path $UpdatesEnv) {
+        foreach ($l in Get-Content $UpdatesEnv) { if ($l -match '^([A-Z0-9_]+)="?([^"]*)"?$') { $h[$Matches[1]] = $Matches[2] } }
+    }
+    return $h
+}
+
+function Write-UpdatesEnv($h) {
+    Write-TextFile $UpdatesEnv ("# Sarv link updates. Generated; keep private.`nUPDATES_ON=$($h.UPDATES_ON)`n" +
+        "UPDATES_SECRET=`"$($h.UPDATES_SECRET)`"`nUPDATES_PUB_SHA256=`"$($h.UPDATES_PUB_SHA256)`"`nUPDATES_PLACES=`"$($h.UPDATES_PLACES)`"`n")
+}
+
+# The sarv:// line for the client links; empty while link updates are off.
+function Get-UpdatesLink {
+    $h = Read-UpdatesEnv
+    if ($h.UPDATES_ON -ne '1') { return '' }
+    return "sarv://updates?v=1&k=$($h.UPDATES_SECRET)&p=$($h.UPDATES_PUB_SHA256)&s=$($h.UPDATES_PLACES -replace ' ', ',')"
+}
+
+# Makes the signing key, saves it as PEM and returns the hex SHA-256 of its public half.
+function New-UpdatesKey {
+    $rsa = New-Rsa 2048
+    $p = $rsa.ExportParameters($true)
+    $body = Join-DerInt ([byte[]]@(0))
+    foreach ($part in $p.Modulus, $p.Exponent, $p.D, $p.P, $p.Q, $p.DP, $p.DQ, $p.InverseQ) { $body = [byte[]]($body + (Join-DerInt $part)) }
+    $b64 = [Convert]::ToBase64String((Join-Der 0x30 $body))
+    $lines = for ($i = 0; $i -lt $b64.Length; $i += 64) { $b64.Substring($i, [Math]::Min(64, $b64.Length - $i)) }
+    Write-TextFile $UpdatesKey ("-----BEGIN RSA PRIVATE KEY-----`n" + ($lines -join "`n") + "`n-----END RSA PRIVATE KEY-----`n")
+    return ConvertTo-Hex (Get-Sha256 (Get-RsaSpki $p))
+}
+
+function Register-UpdatesTask {
+    $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
+        -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$UpdatesScript`""
+    $boot = New-ScheduledTaskTrigger -AtStartup
+    $every = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+    $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
+        -ExecutionTimeLimit (New-TimeSpan -Minutes 4) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskName $UpdatesTask -Action $action -Trigger @($boot, $every) -Principal $principal `
+        -Settings $settings -Description 'Leaves the current Sarv links, encrypted, where the app looks for them. Managed by sarv-server.ps1.' -Force | Out-Null
+}
+
+function Write-UpdatesPlaces($h) {
+    $lines = @()
+    if (Test-Path $UpdatesSent) { $lines = @(Get-Content $UpdatesSent) }
+    foreach ($place in ($h.UPDATES_PLACES -split ' ')) {
+        $l = $lines | Where-Object { $_ -like "$place *" } | Select-Object -Last 1
+        if (-not $l) { Write-Host "      ${place}: nothing sent yet" }
+        elseif ($l -like '* failed *') { Write-Host "      ${place}: did not accept the last message (tried again every 30 minutes)" }
+        else { Write-Host "      ${place}: ok" }
+    }
+}
+
+function Invoke-UpdatesOn {
+    Use-State (Read-State)
+    $linksFile = Join-Path $ClientDir 'links.txt'
+    if (-not (Test-Path $linksFile)) { Fail 'No links yet. Run setup first.' }
+    $h = Read-UpdatesEnv
+    $first = $true
+    if ($h.UPDATES_SECRET -and (Test-Path $UpdatesKey)) {
+        if (Select-String -Path $linksFile -Pattern '^sarv://' -Quiet) { $first = $false }
+    } else {
+        $h = @{ UPDATES_SECRET = (Get-RandomHex 32); UPDATES_PUB_SHA256 = (New-UpdatesKey); UPDATES_PLACES = $UpdatesDefaultPlaces }
+    }
+    if ($UpdatePlaces) { $h.UPDATES_PLACES = ($UpdatePlaces.Trim() -replace '\s+', ' ') }
+    foreach ($place in ($h.UPDATES_PLACES -split ' ')) {
+        if ($place -notmatch '^[A-Za-z0-9.-]+(:[0-9]+)?$') { Fail "`"$place`" is not a server name. Use names like ntfy.sh, separated by spaces" }
+    }
+    $h.UPDATES_ON = '1'
+    Write-UpdatesEnv $h
+    Write-TextFile $UpdatesScript $UpdatesSender
+    Write-ClientBundle (Get-PublicHost)
+
+    Write-Host "Leaving the encrypted links at: $($h.UPDATES_PLACES)"
+    & $UpdatesScript now
+    if ($LASTEXITCODE -ne 0) { Fail ((Get-Content $UpdatesLast -Raw).Trim()) }
+    Write-UpdatesPlaces $h
+    if ($IsWin) { Register-UpdatesTask }
+    Write-Ok 'Link updates are on. Changes reach the app by themselves.'
+    if ($first) {
+        Write-Host ''
+        Write-Warn 'Send the links once more ("Show Sarv Links.cmd").'
+        Write-Host '      Send all the lines. The last one (sarv://...) tells the app where to look from now on.'
+        Write-Host '      It needs Sarv VPN 1.2.0 or newer.'
+    }
+}
+
+function Invoke-UpdatesOff {
+    if ($IsWin) { Unregister-ScheduledTask -TaskName $UpdatesTask -Confirm:$false -ErrorAction SilentlyContinue }
+    Remove-Item $UpdatesScript, $UpdatesLast, $UpdatesSent -ErrorAction SilentlyContinue
+    $h = Read-UpdatesEnv
+    if ($h.UPDATES_SECRET) {
+        $h.UPDATES_ON = '0'
+        Write-UpdatesEnv $h
+        Use-State (Read-State)
+        Write-ClientBundle (Get-PublicHost)
+    }
+    Write-Ok 'Link updates are off. The app keeps the links it has.'
+}
+
 # ---------------------------------------------------------------- commands
 
 function Invoke-Setup {
@@ -818,6 +1099,17 @@ function Invoke-Status {
         }
     } else {
         Write-Host 'Dynamic DNS: off (links break when your home IP changes; see "Set Up DuckDNS.cmd")'
+    }
+    $updates = Read-UpdatesEnv
+    if ($updates.UPDATES_ON -eq '1') {
+        $last = 'never'
+        if (Test-Path $UpdatesLast) { $last = (Get-Content $UpdatesLast -Raw).Trim() }
+        Write-Host "Link updates: on   last check: $last"
+        if ($IsWin -and -not (Get-ScheduledTask -TaskName $UpdatesTask -ErrorAction SilentlyContinue)) {
+            Write-Warn 'The link updates task is missing. Run "Turn On Link Updates.cmd" again.'
+        }
+    } else {
+        Write-Host 'Link updates: off (new links must be sent by hand; see "Turn On Link Updates.cmd")'
     }
     $linksFile = Join-Path $ClientDir 'links.txt'
     if ((Test-Path $linksFile) -and -not (Select-String -Path $linksFile -SimpleMatch "@${h}:" -Quiet)) {
@@ -918,9 +1210,10 @@ function Invoke-Uninstall {
     if ($IsWin) {
         Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
         Unregister-ScheduledTask -TaskName $DdnsTask -Confirm:$false -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $UpdatesTask -Confirm:$false -ErrorAction SilentlyContinue
         Get-NetFirewallRule -Group $FirewallGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     }
-    Write-Ok 'Server stopped, start-at-boot and DuckDNS updates removed, firewall rules removed'
+    Write-Ok 'Server stopped, start-at-boot, DuckDNS and link updates removed, firewall rules removed'
     Write-Host "The secrets are kept in $StateDir so the same links work if you set it up again."
     Write-Host 'Delete that folder to remove them for good.'
 }
@@ -940,6 +1233,8 @@ try {
         'uninstall' { Invoke-Uninstall }
         'ddns'      { Invoke-DdnsSetup }
         'ddns-off'  { Invoke-DdnsOff }
+        'updates'     { Invoke-UpdatesOn }
+        'updates-off' { Invoke-UpdatesOff }
     }
 } catch {
     Write-Host ''

@@ -31,6 +31,11 @@ if [ -f "$STATE_DIR/ddns.env" ]; then
 else
     echo "Dynamic DNS: off (links break when your home IP changes; bash vpn3-setup/ddns-multi.sh setup)"
 fi
+if grep -q '^UPDATES_ON=1' "$STATE_DIR/updates.env" 2>/dev/null; then
+    echo "Link updates: on   last check: $(cat "$STATE_DIR/updates.last" 2>/dev/null || echo never)"
+else
+    echo "Link updates: off (new links must be sent by hand; bash vpn3-setup/updates-multi.sh on)"
+fi
 if [ -f "$CLIENT_DIR/links.txt" ] && ! grep -q "@$HOST:" "$CLIENT_DIR/links.txt"; then
     warn "The public address changed since the links were made."
     echo "   Run: bash vpn3-setup/links-multi.sh   and send the new links."

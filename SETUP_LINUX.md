@@ -69,12 +69,13 @@ Prefer an Ethernet cable over Wi-Fi if the router is nearby.
 
 ## Step 5 (only when moving): bring the old keys
 
-Copy these three files from the old computer onto a **USB stick** (or with `scp` over your home
+Copy these files from the old computer onto a **USB stick** (or with `scp` over your home
 network). Do not email them or send them through a chat app: they are the keys to your connection.
 
 - `state.env`
 - `h2-cert.pem`
 - `h2-key.pem`
+- `updates.env` and `updates-key.pem`, if they are there (link updates)
 
 They are in:
 
@@ -87,6 +88,7 @@ On this computer (replace the USB path with yours; `ls /media/$USER` shows it):
 ```bash
 mkdir -p ~/.sarv-server
 cp /media/$USER/USBNAME/{state.env,h2-cert.pem,h2-key.pem} ~/.sarv-server/
+cp /media/$USER/USBNAME/updates* ~/.sarv-server/   # only if you have them
 chmod 700 ~/.sarv-server && chmod 600 ~/.sarv-server/*
 ```
 
@@ -282,7 +284,38 @@ the same if the name is the same.
 while the raw IP still works. Keep a backup: see "If the DuckDNS name stops working in Iran" under
 Troubleshooting.
 
-## Step 14: Send the links to your brother
+## Step 14: Turn on link updates (recommended)
+
+DuckDNS covers a new IP address. It does not cover a blocked port, new keys or a blocked DuckDNS name.
+With link updates on, this computer leaves its current links, **encrypted and signed**, on four public
+message servers (ntfy). When Sarv VPN cannot connect, it looks there, takes the new links and tries
+again by itself.
+
+1. Run:
+
+   ```bash
+   bash vpn3-setup/updates-multi.sh on
+   ```
+
+2. Each of the four places should say `ok`. One that fails is not a problem; it is tried again later.
+3. Send the links as in Step 15. There is now a **fifth line that starts with `sarv://`**. It tells the
+   app where to look, so send all the lines.
+
+**He needs Sarv VPN 1.2.0 or newer.** Older versions ignore the fifth line, so after he updates the app
+he has to paste the links once more.
+
+Good to know:
+
+- The message servers see an encrypted message and this computer's address, nothing else. Nobody else
+  can put links in the app: it accepts only what was signed with the key on this computer.
+- They keep a message for about 12 hours. If this computer is off longer than that, there is nothing to
+  find until it is back on.
+- They may be blocked in Iran too. That is why there are four, and why the app also checks while it is
+  connected.
+- **Only one computer should do this.** If you move the server, turn it off on the old one (`bash vpn3-setup/updates-multi.sh off`),
+  bring `updates.env` and `updates-key.pem` along (Step 5), and do this step on the new one.
+
+## Step 15: Send the links to your brother
 
 - **If you moved the keys in Step 5** and did not just switch to DuckDNS in Step 13, he needs
   nothing new, provided your home's public address is the same. `status-multi.sh` warns you if it is not.
@@ -308,6 +341,7 @@ Run these from `~/VPN`.
 ```bash
 bash vpn3-setup/status-multi.sh          # running? address changed? DuckDNS updating? who is connected?
 bash vpn3-setup/ddns-multi.sh status     # DuckDNS name and its last update
+bash vpn3-setup/updates-multi.sh status  # link updates: which places have the current links
 bash vpn3-setup/test-multi.sh            # checks all four paths on this computer
 bash vpn3-setup/links-multi.sh --show    # rebuild the links with the current address and print them
 bash vpn3-setup/stop-multi.sh            # stop (comes back at the next boot)
@@ -357,6 +391,7 @@ bash vpn3-setup/autostart-multi.sh off
 | Links, subscription, client profile, QR codes | `~/.sarv-server/client/` |
 | Server log | `~/.sarv-server/sing-box.log` |
 | DuckDNS settings and last result | `~/.sarv-server/ddns.env`, `~/.sarv-server/ddns.last` |
+| Link updates: settings, signing key, last result | `~/.sarv-server/updates.env`, `updates-key.pem`, `updates.last` |
 | Start-at-boot service | `/etc/systemd/system/sarv-server.service` |
 
 ---
@@ -402,6 +437,21 @@ IP as a backup: `bash vpn3-setup/links-multi.sh <your public IP> --show` (the IP
 `status-multi.sh`'s "last update" line). They have the same server names, so pasting them replaces the name-based
 ones on his phone. Afterwards run `bash vpn3-setup/links-multi.sh` to put the name-based files back.
 
+**Your brother cannot connect, or it is slow.** Ask him to open **Settings → Test and report** in Sarv VPN
+(1.2.0 or newer) and send you the result. It has no addresses or keys in it. How to read it:
+
+| The report says | Likely reason |
+|---|---|
+| `port does not answer` on every path | The server is off, the port rules are wrong, or the address is blocked. Test from your own phone on mobile data to tell which |
+| `port answers but nothing gets through` | That path is being filtered. Others may still work |
+| `STALLS` | That path is being throttled |
+| `no reply over UDP` | UDP is blocked on that network; common, and the other paths cover it |
+| `Server name lookup: FAILED` or `DIFFERENT` | The DuckDNS name is blocked or tampered with |
+| `Internet without VPN: no answer` | Google is not reachable from there at all, perhaps a shutdown |
+
+**Link updates say a place "did not accept the last message".** It is tried again every 30 minutes. One
+working place is enough. If none works, check the internet connection, then turn link updates on again.
+
 **Works at home but not from outside.**
 1. Check each rule in Step 10: right ports, right protocol (TCP vs UDP), right address.
 2. Check this computer's address has not changed (`hostname -I`, Step 4).
@@ -429,15 +479,20 @@ the new links afterwards.
 
 ```bash
 bash vpn3-setup/stop-multi.sh
-rm ~/.sarv-server/state.env
+bash vpn3-setup/updates-multi.sh off
+rm -f ~/.sarv-server/state.env ~/.sarv-server/updates.env ~/.sarv-server/updates-key.pem
 bash vpn3-setup/setup-multi.sh
+bash vpn3-setup/updates-multi.sh on      # if you use link updates
 ```
 
-Ports and keys are new: update the firewall (Step 7) and the router (Step 10), and send the new links.
+Ports and keys are new: update the firewall (Step 7) and the router (Step 10).
+Send the new links **by hand**. Link updates cannot do it this time: whoever has the old links could
+read them there too.
 
 ## Removing it completely
 
 ```bash
+bash vpn3-setup/updates-multi.sh off
 bash vpn3-setup/ddns-multi.sh off
 bash vpn3-setup/autostart-multi.sh off
 bash vpn3-setup/stop-multi.sh

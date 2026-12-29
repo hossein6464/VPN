@@ -95,13 +95,26 @@ On Linux the server binds port 443 without running as root (sing-box gets only t
 ### Moving the server to another computer
 
 Copy the state folder (`~/.sarv-server` on macOS/Linux, `C:\ProgramData\Sarv-Server` on Windows) to the
-new computer over a USB stick, not email or chat. Only `state.env`, `h2-cert.pem` and `h2-key.pem` matter.
+new computer over a USB stick, not email or chat. Only `state.env`, `h2-cert.pem` and
+`h2-key.pem` matter, plus `updates.env` and `updates-key.pem` if link updates are on.
 
 - To Windows: put it at `C:\Users\<you>\.sarv-server` and run `Setup Sarv Server.cmd`; it imports it.
 - To macOS/Linux: put it at `~/.sarv-server` and run `setup-multi.sh`.
 
 Then stop the old one, and point the router's port forwards at the new computer. If it is in the same
-house the public address is the same, so nothing needs resending.
+house the public address is the same, so nothing needs resending. If you use link updates, turn them off
+on the old computer and on again on the new one.
+
+### Link updates: new links reach the app by themselves
+
+`bash vpn3-setup/updates-multi.sh on` (Windows: `Turn On Link Updates.cmd`) leaves the current links,
+encrypted and signed, on four public ntfy servers every 3 hours and within 5 minutes of a change. It
+adds a `sarv://` line to the links, which Sarv VPN 1.2.0 or newer uses to find them when a connection
+fails and every few hours while connected. Send the links once more after turning it on. Other apps
+ignore the line.
+
+If the links leak, updates must be replaced by hand too: the leaked `sarv://` line can read them. It
+cannot be used to give the app false links.
 
 ## Day to day (macOS / Linux)
 
@@ -142,7 +155,8 @@ site that is reachable there without a VPN and supports TLS 1.3:
   router or other devices at home. `test-multi.sh` checks this.
 - Websites your brother visits see your home IP address. What he does online appears to come from you.
 - The links are the keys. Anyone holding them can use your connection. To revoke them, delete
-  `~/.sarv-server/state.env` and run setup again.
+  `~/.sarv-server/state.env` (and `updates.env`, `updates-key.pem`) and run setup again. The setup guides
+  have the exact steps.
 
 ## If the home server is not enough
 

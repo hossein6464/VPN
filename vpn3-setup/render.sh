@@ -132,6 +132,18 @@ client_outbounds_json() {
 EOF
 }
 
+# The sarv:// line for the client links; empty while link updates are off. Read in a subshell so the
+# secret does not leak into the calling script's variables.
+updates_link() {
+    [ -f "$STATE_DIR/updates.env" ] || return 0
+    (
+        # shellcheck disable=SC1091
+        . "$STATE_DIR/updates.env"
+        [ "${UPDATES_ON:-0}" = "1" ] || exit 0
+        echo "sarv://updates?v=1&k=$UPDATES_SECRET&p=$UPDATES_PUB_SHA256&s=$(echo "$UPDATES_PLACES" | tr ' ' ',')"
+    )
+}
+
 # Writes everything the person connecting needs into $CLIENT_DIR.
 render_client_bundle() {
     local host="$1" name="${2:-Sarv}"
@@ -146,6 +158,11 @@ render_client_bundle() {
     LINK_SS="ss://$SS_METHOD:$(urlencode "$SS_PASSWORD")@$host:$SS_PORT#$name-4-Shadowsocks"
 
     printf '%s\n' "$LINK_REALITY" "$LINK_REALITY_ALT" "$LINK_H2" "$LINK_SS" > "$CLIENT_DIR/links.txt"
+    # Link updates (updates-multi.sh): a fifth line that tells the Sarv app where to look for newer
+    # links. Other apps, and older Sarv versions, skip it.
+    local feed
+    feed=$(updates_link)
+    [ -n "$feed" ] && printf '%s\n' "$feed" >> "$CLIENT_DIR/links.txt"
     # "Subscription" form: base64 of the link list. Paste into v2rayNG / Hiddify / Streisand / V2Box.
     b64 < "$CLIENT_DIR/links.txt" > "$CLIENT_DIR/subscription.txt"
 
@@ -217,8 +234,8 @@ print_client_summary() {
     echo "  TCP+UDP $SS_PORT  Shadowsocks 2022 (works with the current Sarv app)"
     echo ""
     echo "Send to the person connecting (over Signal/WhatsApp, never SMS):"
-    echo "  $CLIENT_DIR/links.txt             four links, one per path"
-    echo "  $CLIENT_DIR/subscription.txt      same four as one pasteable block"
+    echo "  $CLIENT_DIR/links.txt             the links, one per path"
+    echo "  $CLIENT_DIR/subscription.txt      the same links as one pasteable block"
     echo "  $CLIENT_DIR/sing-box-client.json  one profile with automatic failover"
     [ -f "$CLIENT_DIR/qr-1-reality.png" ] && echo "  $CLIENT_DIR/qr-*.png              QR codes of the links"
     echo ""
