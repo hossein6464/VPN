@@ -39,7 +39,7 @@ server to another computer and the links your brother has keep working (see "Mov
 1. Get this repository onto the PC: on GitHub, **Code → Download ZIP**, then right-click the zip →
    **Extract All**. (Or `git clone` it.)
 2. Open the extracted folder, then `vpn3-setup\windows\`.
-3. Double-click **`Setup Sarv Server.cmd`** and click **Yes** when Windows asks for permission.
+3. Double-click **`Setup Shabtab Home.cmd`** and click **Yes** when Windows asks for permission.
    If SmartScreen says "Windows protected your PC", click **More info → Run anyway**.
 
 That one file does everything: downloads the official sing-box for Windows (checksum-verified), makes
@@ -52,11 +52,11 @@ The other files in that folder:
 
 | Double-click | What it does |
 |---|---|
-| `Sarv Server Status.cmd` | Running? Address changed? Who is connected? |
-| `Test Sarv Server.cmd` | Checks all four paths on this PC |
-| `Show Sarv Links.cmd` | Rebuilds the links (after your IP changed) and prints them |
-| `Sarv Server Start.cmd` / `Sarv Server Stop.cmd` | Stop lasts until the next restart or 5 minutes |
-| `Uninstall Sarv Server.cmd` | Removes the task and firewall rules; keeps the secrets |
+| `Shabtab Home Status.cmd` | Running? Address changed? Who is connected? |
+| `Test Shabtab Home.cmd` | Checks all four paths on this PC |
+| `Show Shabtab Links.cmd` | Rebuilds the links (after your IP changed) and prints them |
+| `Shabtab Home Start.cmd` / `Shabtab Home Stop.cmd` | Stop lasts until the next restart or 5 minutes |
+| `Uninstall Shabtab Home.cmd` | Removes the task and firewall rules; keeps the secrets |
 
 From PowerShell (as Administrator) the same script takes options:
 
@@ -98,7 +98,7 @@ Copy the state folder (`~/.sarv-server` on macOS/Linux, `C:\ProgramData\Sarv-Ser
 new computer over a USB stick, not email or chat. Only `state.env`, `h2-cert.pem` and
 `h2-key.pem` matter, plus `updates.env` and `updates-key.pem` if link updates are on.
 
-- To Windows: put it at `C:\Users\<you>\.sarv-server` and run `Setup Sarv Server.cmd`; it imports it.
+- To Windows: put it at `C:\Users\<you>\.sarv-server` and run `Setup Shabtab Home.cmd`; it imports it.
 - To macOS/Linux: put it at `~/.sarv-server` and run `setup-multi.sh`.
 
 Then stop the old one, and point the router's port forwards at the new computer. If it is in the same
@@ -109,7 +109,7 @@ on the old computer and on again on the new one.
 
 `bash vpn3-setup/updates-multi.sh on` (Windows: `Turn On Link Updates.cmd`) leaves the current links,
 encrypted and signed, on four public ntfy servers every 3 hours and within 5 minutes of a change. It
-adds a `sarv://` line to the links, which Sarv VPN 1.2.0 or newer uses to find them when a connection
+adds a `sarv://` line to the links, which Shabtab 1.2.0 or newer uses to find them when a connection
 fails and every few hours while connected. Send the links once more after turning it on. Other apps
 ignore the line.
 
@@ -129,7 +129,7 @@ bash vpn3-setup/links-multi.sh     # rebuild the client files, e.g. after your I
 ## Things that will go wrong, and what to do
 
 **Your home IP changes.** `status-multi.sh` warns when it has. Run `links-multi.sh` and send the new
-block; pasting it into Sarv VPN replaces the old servers. To stop this happening, set up a free DuckDNS
+block; pasting it into Shabtab replaces the old servers. To stop this happening, set up a free DuckDNS
 name once: `bash vpn3-setup/ddns-multi.sh setup` (Windows: `Set Up DuckDNS.cmd`). It keeps the name
 pointing at your home every 5 minutes and switches the links to the name. The name itself can be
 blocked by DNS tampering, so keep the raw IP as a fallback (`links-multi.sh <ip>`).
@@ -147,7 +147,7 @@ site that is reachable there without a VPN and supports TLS 1.3:
 `REALITY_SNI=www.example.com bash vpn3-setup/setup-multi.sh`, then resend the links.
 
 **Your ISP blocks inbound port 443.** Edit `REALITY_PORT` in `state.env`, then on macOS/Linux run
-`stop-multi.sh`, `start-multi.sh` and `links-multi.sh`; on Windows run `Setup Sarv Server.cmd` again.
+`stop-multi.sh`, `start-multi.sh` and `links-multi.sh`; on Windows run `Setup Shabtab Home.cmd` again.
 
 ## Safety
 

@@ -1,4 +1,4 @@
-# Sarv server on macOS: step by step
+# Shabtab Home server on macOS: step by step
 
 This guide sets up the multi-protocol VPN server (VLESS + REALITY, Hysteria2, Shadowsocks 2022) on a
 Mac at home, so your brother in Iran can connect through it. Follow the steps in order. You type a few
@@ -15,7 +15,7 @@ Background on why the server works this way: [MULTI_SETUP.md](MULTI_SETUP.md).
   iMac is ideal; a MacBook works if the **lid stays open**.
 - Your Mac login password (an Administrator account).
 - The **router's admin page** login (often printed on a sticker on the router).
-- Your phone with the **Sarv VPN** app, to test from outside before anything goes to Iran.
+- Your phone with the **Shabtab** app, to test from outside before anything goes to Iran.
 - About 30 minutes.
 
 **How to open Terminal:** press **Cmd + Space**, type `Terminal`, press Enter. To run a command,
@@ -93,7 +93,7 @@ chmod 700 ~/.sarv-server && chmod 600 ~/.sarv-server/*
 Then wipe the files from the USB stick.
 
 **Stop the old server** before going on, so two computers do not answer with the same keys. On
-Windows run `Uninstall Sarv Server.cmd`; on a Mac or Linux run `bash vpn3-setup/autostart-multi.sh off`.
+Windows run `Uninstall Shabtab Home.cmd`; on a Mac or Linux run `bash vpn3-setup/autostart-multi.sh off`.
 
 ## Step 5: Run the setup
 
@@ -209,7 +209,7 @@ This is the test that matters. Do it before sending anything to Iran.
    ```
 
 2. Paste them into Signal's **Note to Self** or a WhatsApp chat with yourself.
-3. On the phone, copy that message, open **Sarv VPN** and tap **Paste links**. Four servers appear,
+3. On the phone, copy that message, open **Shabtab** and tap **Paste links**. Four servers appear,
    plus **Automatic**. Pasting again later replaces them rather than adding copies.
 4. **Turn Wi-Fi off** so the phone uses mobile data.
 5. Select **Automatic** and tap **Connect**.
@@ -272,7 +272,7 @@ Troubleshooting.
 
 DuckDNS covers a new IP address. It does not cover a blocked port, new keys or a blocked DuckDNS name.
 With link updates on, this computer leaves its current links, **encrypted and signed**, on four public
-message servers (ntfy). When Sarv VPN cannot connect, it looks there, takes the new links and tries
+message servers (ntfy). When Shabtab cannot connect, it looks there, takes the new links and tries
 again by itself.
 
 1. Run:
@@ -285,7 +285,7 @@ again by itself.
 3. Send the links as in Step 15. There is now a **fifth line that starts with `sarv://`**. It tells the
    app where to look, so send all the lines.
 
-**He needs Sarv VPN 1.2.0 or newer.** Older versions ignore the fifth line, so after he updates the app
+**He needs Shabtab 1.2.0 or newer.** Older versions ignore the fifth line, so after he updates the app
 he has to paste the links once more.
 
 Good to know:
@@ -304,14 +304,14 @@ Good to know:
 - **If you moved the keys in Step 4** and did not just switch to DuckDNS in Step 13, he needs
   nothing new, provided your home's public address is the same. `status-multi.sh` warns you if it is not.
 - **Otherwise**, send him the links (Step 11 puts them on the clipboard) over **Signal or WhatsApp,
-  never SMS or email**. In Sarv VPN he taps **Paste links**, then **Automatic**, then **Connect**. On
+  never SMS or email**. In Shabtab he taps **Paste links**, then **Automatic**, then **Connect**. On
   an iPhone he can paste them into Streisand, V2Box or Hiddify. The Persian guide for him is
   [CLIENT_GUIDE.fa.md](CLIENT_GUIDE.fa.md).
 
 Then delete the links from your own chats.
 
 Ask him to turn on Android's kill switch once, so nothing goes out unprotected while the VPN
-reconnects: Settings → Network & internet → VPN → ⚙️ next to Sarv VPN → turn on **Always-on VPN**
+reconnects: Settings → Network & internet → VPN → ⚙️ next to Shabtab → turn on **Always-on VPN**
 and **Block connections without VPN**. The Persian guide has the steps, including Samsung's menu
 names. With it on, apps he set to bypass the VPN (bank apps) get no internet until he turns
 **Block connections without VPN** off again.
@@ -411,7 +411,7 @@ IP as a backup: `bash vpn3-setup/links-multi.sh <your public IP> --show` (the IP
 `status-multi.sh`'s "last update" line). They have the same server names, so pasting them replaces the name-based
 ones on his phone. Afterwards run `bash vpn3-setup/links-multi.sh` to put the name-based files back.
 
-**Your brother cannot connect, or it is slow.** Ask him to open **Settings → Test and report** in Sarv VPN
+**Your brother cannot connect, or it is slow.** Ask him to open **Settings → Test and report** in Shabtab
 (1.2.0 or newer) and send you the result. It has no addresses or keys in it. How to read it:
 
 | The report says | Likely reason |

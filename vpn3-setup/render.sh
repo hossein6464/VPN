@@ -83,7 +83,7 @@ h2_cert_pin() {
     openssl x509 -in "$H2_CERT" -outform DER 2>/dev/null | openssl dgst -sha256 | awk '{print $NF}'
 }
 
-# Base64 SHA-256 of the certificate's public key: what sing-box clients (and Sarv) pin.
+# Base64 SHA-256 of the certificate's public key: what sing-box clients (and Shabtab) pin.
 h2_pubkey_pin() {
     openssl x509 -in "$H2_CERT" -pubkey -noout 2>/dev/null | openssl pkey -pubin -outform DER 2>/dev/null |
         openssl dgst -sha256 -binary | b64
@@ -158,8 +158,8 @@ render_client_bundle() {
     LINK_SS="ss://$SS_METHOD:$(urlencode "$SS_PASSWORD")@$host:$SS_PORT#$name-4-Shadowsocks"
 
     printf '%s\n' "$LINK_REALITY" "$LINK_REALITY_ALT" "$LINK_H2" "$LINK_SS" > "$CLIENT_DIR/links.txt"
-    # Link updates (updates-multi.sh): a fifth line that tells the Sarv app where to look for newer
-    # links. Other apps, and older Sarv versions, skip it.
+    # Link updates (updates-multi.sh): a fifth line that tells the Shabtab app where to look for newer
+    # links. Other apps, and older app versions, skip it.
     local feed
     feed=$(updates_link)
     [ -n "$feed" ] && printf '%s\n' "$feed" >> "$CLIENT_DIR/links.txt"
@@ -231,7 +231,7 @@ print_client_summary() {
     echo "  TCP $REALITY_PORT      VLESS + REALITY (main, the strongest path)"
     echo "  TCP $REALITY_ALT_PORT    VLESS + REALITY (alternate port)"
     echo "  UDP $H2_PORT    Hysteria2 (fast when the carrier lets UDP through)"
-    echo "  TCP+UDP $SS_PORT  Shadowsocks 2022 (works with the current Sarv app)"
+    echo "  TCP+UDP $SS_PORT  Shadowsocks 2022 (works with the current Shabtab app)"
     echo ""
     echo "Send to the person connecting (over Signal/WhatsApp, never SMS):"
     echo "  $CLIENT_DIR/links.txt             the links, one per path"

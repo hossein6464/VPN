@@ -39,7 +39,7 @@ EOF
         svc=$(mktemp); tmr=$(mktemp)
         cat > "$svc" <<EOF
 [Unit]
-Description=Sarv: $desc
+Description=Shabtab Home: $desc
 After=network-online.target
 Wants=network-online.target
 
@@ -50,7 +50,7 @@ ExecStart=/bin/sh $script
 EOF
         cat > "$tmr" <<EOF
 [Unit]
-Description=Sarv: $desc every 5 minutes
+Description=Shabtab Home: $desc every 5 minutes
 
 [Timer]
 OnBootSec=30s

@@ -1,4 +1,4 @@
-# Sarv server on Windows: step by step
+# Shabtab Home server on Windows: step by step
 
 This guide sets up the multi-protocol VPN server (VLESS + REALITY, Hysteria2, Shadowsocks 2022) on a
 Windows 10 or 11 PC at home, so your brother in Iran can connect through it. It needs no WSL and no
@@ -15,7 +15,7 @@ Background on why the server works this way: [MULTI_SETUP.md](MULTI_SETUP.md).
   works if the lid stays open.
 - A Windows account that is an **Administrator** (the default for the first account on a PC).
 - The **router's admin page** login (often printed on a sticker on the router).
-- Your phone with the **Sarv VPN** app, to test from outside before anything goes to Iran.
+- Your phone with the **Shabtab** app, to test from outside before anything goes to Iran.
 - About 30 minutes.
 
 ---
@@ -70,7 +70,7 @@ on the Mac run `bash vpn3-setup/stop-multi.sh`, or turn its auto-start off with
 ## Step 4: Run the setup
 
 1. Open `C:\VPN-main\vpn3-setup\windows\`.
-2. Double-click **`Setup Sarv Server.cmd`**.
+2. Double-click **`Setup Shabtab Home.cmd`**.
 3. If a blue **"Windows protected your PC"** box appears, click **More info** → **Run anyway**.
    (It appears because the file came from the internet.)
 4. When Windows asks **"Do you want to allow this app to make changes to your device?"**, click **Yes**.
@@ -100,7 +100,7 @@ If the window shows a red **[X]** line instead, see **Troubleshooting** below.
 
 ## Step 5: Test it on the PC
 
-Double-click **`Test Sarv Server.cmd`** (click Yes again). You should see:
+Double-click **`Test Shabtab Home.cmd`** (click Yes again). You should see:
 
 ```
 [OK]  reality-main
@@ -146,11 +146,11 @@ under Troubleshooting.
 
 This is the test that matters. Do it before sending anything to Iran.
 
-1. Double-click **`Show Sarv Links.cmd`**. It prints four lines starting with `vless://`,
+1. Double-click **`Show Shabtab Links.cmd`**. It prints four lines starting with `vless://`,
    `vless://`, `hysteria2://` and `ss://`.
 2. Get them onto your phone privately: select the four lines with the mouse, press **Enter** (or
    Ctrl + C) to copy, and paste them into Signal's **Note to Self** or a WhatsApp chat with yourself.
-3. On the phone, copy that message, open **Sarv VPN** and tap **Paste links**. Four servers appear,
+3. On the phone, copy that message, open **Shabtab** and tap **Paste links**. Four servers appear,
    plus **Automatic**. Pasting again later replaces them rather than adding copies.
 4. **Turn Wi-Fi off** so the phone uses mobile data.
 5. Select **Automatic** and tap **Connect**.
@@ -166,7 +166,7 @@ nothing works, see "Works at home but not from outside" under Troubleshooting.
 1. Restart Windows. **Do not sign in.** Wait two minutes.
 2. On the phone (mobile data), connect again. It should work, because the server starts before anyone
    signs in.
-3. Sign in and double-click **`Sarv Server Status.cmd`**. It should say **RUNNING** and
+3. Sign in and double-click **`Shabtab Home Status.cmd`**. It should say **RUNNING** and
    **Start at boot: on**.
 
 ## Step 10: Set up DuckDNS (recommended)
@@ -192,7 +192,7 @@ do while Iran's internet is disrupted. A free **DuckDNS name** fixes that: the l
    The links now use myhome.duckdns.org instead of the IP address.
    ```
 
-The links have changed this once, so send the new ones in the next step (`Show Sarv Links.cmd`). From then on
+The links have changed this once, so send the new ones in the next step (`Show Shabtab Links.cmd`). From then on
 they keep working when your IP changes.
 
 **Moving from another computer that already used DuckDNS?** Turn it off on the old one first
@@ -207,7 +207,7 @@ Troubleshooting.
 
 DuckDNS covers a new IP address. It does not cover a blocked port, new keys or a blocked DuckDNS name.
 With link updates on, this computer leaves its current links, **encrypted and signed**, on four public
-message servers (ntfy). When Sarv VPN cannot connect, it looks there, takes the new links and tries
+message servers (ntfy). When Shabtab cannot connect, it looks there, takes the new links and tries
 again by itself.
 
 1. Double-click **`Turn On Link Updates.cmd`** in `C:\VPN-main\vpn3-setup\windows\` and click Yes.
@@ -215,7 +215,7 @@ again by itself.
 3. Send the links as in Step 12. There is now a **fifth line that starts with `sarv://`**. It tells the
    app where to look, so send all the lines.
 
-**He needs Sarv VPN 1.2.0 or newer.** Older versions ignore the fifth line, so after he updates the app
+**He needs Shabtab 1.2.0 or newer.** Older versions ignore the fifth line, so after he updates the app
 he has to paste the links once more.
 
 Good to know:
@@ -232,16 +232,16 @@ Good to know:
 ## Step 12: Send the links to your brother
 
 - **If you moved the keys in Step 3** and did not just switch to DuckDNS in Step 10, he needs nothing
-  new, provided your home's public address is the same. `Sarv Server Status.cmd` warns you if it is not.
-- **Otherwise**, send him all the links from `Show Sarv Links.cmd`, over **Signal or WhatsApp,
-  never SMS or email**. In Sarv VPN he taps **Paste links**, then **Automatic**, then **Connect**.
+  new, provided your home's public address is the same. `Shabtab Home Status.cmd` warns you if it is not.
+- **Otherwise**, send him all the links from `Show Shabtab Links.cmd`, over **Signal or WhatsApp,
+  never SMS or email**. In Shabtab he taps **Paste links**, then **Automatic**, then **Connect**.
   On an iPhone he can paste them into Streisand, V2Box or Hiddify. The Persian guide for him is
   [CLIENT_GUIDE.fa.md](CLIENT_GUIDE.fa.md).
 
 Then delete the links from your own chats.
 
 Ask him to turn on Android's kill switch once, so nothing goes out unprotected while the VPN
-reconnects: Settings → Network & internet → VPN → ⚙️ next to Sarv VPN → turn on **Always-on VPN**
+reconnects: Settings → Network & internet → VPN → ⚙️ next to Shabtab → turn on **Always-on VPN**
 and **Block connections without VPN**. The Persian guide has the steps, including Samsung's menu
 names. With it on, apps he set to bypass the VPN (bank apps) get no internet until he turns
 **Block connections without VPN** off again.
@@ -254,15 +254,16 @@ Everything is in `C:\VPN-main\vpn3-setup\windows\`. Each file asks for Administr
 
 | Double-click | What it does |
 |---|---|
-| `Sarv Server Status.cmd` | Running? Has your public address changed? DuckDNS updating? Who is connected right now? |
+| `Shabtab Home Status.cmd` | Running? Has your public address changed? DuckDNS updating? Who is connected right now? |
 | `Set Up DuckDNS.cmd` | Sets up (or changes) the DuckDNS name; see Step 10 |
 | `Turn On Link Updates.cmd` | Lets the app pick up new links by itself; see Step 11 |
-| `Test Sarv Server.cmd` | Checks all four paths on this PC |
-| `Show Sarv Links.cmd` | Rebuilds the links with the current public address and prints them |
-| `Sarv Server Stop.cmd` | Stops it **for up to 5 minutes**; it comes back by itself (see Uninstall to stop it for good) |
-| `Sarv Server Start.cmd` | Starts it now instead of waiting |
-| `Setup Sarv Server.cmd` | Safe to run again at any time; it keeps the same keys and links |
-| `Uninstall Sarv Server.cmd` | Removes auto-start and the firewall rules; keeps the keys |
+| `Test Shabtab Home.cmd` | Checks all four paths on this PC |
+| `Show Shabtab Links.cmd` | Rebuilds the links with the current public address and prints them |
+| `Shabtab Home Stop.cmd` | Stops it **for up to 5 minutes**; it comes back by itself (see Uninstall to stop it for good) |
+| `Shabtab Home Start.cmd` | Starts it now instead of waiting |
+| `Setup Shabtab Home.cmd` | Safe to run again at any time; it keeps the same keys and links |
+| **Shabtab Home** on the desktop | The same as `Shabtab Home Status.cmd`; setup puts it there |
+| `Uninstall Shabtab Home.cmd` | Removes auto-start and the firewall rules; keeps the keys |
 
 You do not need to do anything after Windows Update restarts; the server comes back on its own.
 
@@ -290,11 +291,11 @@ powershell -ExecutionPolicy Bypass -File "C:\VPN-main\vpn3-setup\windows\sarv-se
 powershell -ExecutionPolicy Bypass -File "C:\VPN-main\vpn3-setup\windows\sarv-server.ps1" setup -ImportFrom E:\sarv-server
 ```
 
-After any of these, resend the links (`Show Sarv Links.cmd`).
+After any of these, resend the links (`Show Shabtab Links.cmd`).
 
 **Change a port:** open Notepad as Administrator (Start → type Notepad → right-click → Run as
 administrator), open `C:\ProgramData\Sarv-Server\state.env`, change `REALITY_PORT=` (or another
-`_PORT=` line), save, run `Setup Sarv Server.cmd`, update the router (Step 7) and resend the links.
+`_PORT=` line), save, run `Setup Shabtab Home.cmd`, update the router (Step 7) and resend the links.
 
 ## Where things are
 
@@ -336,10 +337,10 @@ game launcher) holds port 443. The server works on 8443, but 443 disguises bette
 program, change `REALITY_PORT=8443` back to `REALITY_PORT=443` (see "Change a port"), and run setup.
 
 **"Server failed to start."** The window shows the last lines of the log. The most common cause is a
-port taken by another program. Run `Sarv Server Status.cmd`, or read `sing-box.log`.
+port taken by another program. Run `Shabtab Home Status.cmd`, or read `sing-box.log`.
 
 **Status says "The public address changed since the links were made."** Your home internet address
-changed (it happens after router restarts or ISP maintenance). Run `Show Sarv Links.cmd` and send the
+changed (it happens after router restarts or ISP maintenance). Run `Show Shabtab Links.cmd` and send the
 new links. Setting up DuckDNS (Step 10) stops this from happening.
 
 **"DuckDNS refused the update."** The name is not in your DuckDNS account, or the token is wrong. Check
@@ -353,11 +354,11 @@ again with the current token.
 test on mobile data still works), Iran may be tampering with the name. Send him links that use the raw
 IP as a backup: in an Administrator PowerShell run
 `powershell -ExecutionPolicy Bypass -File "C:\VPN-main\vpn3-setup\windows\sarv-server.ps1" links -Show -ServerHost <your public IP>`
-(the public IP is in `Sarv Server Status.cmd`'s "last update" line). Pasting them adds nothing
+(the public IP is in `Shabtab Home Status.cmd`'s "last update" line). Pasting them adds nothing
 twice: they have the same server names, so they replace the name-based ones on his phone. Afterwards
-run `Show Sarv Links.cmd` to put the name-based files back.
+run `Show Shabtab Links.cmd` to put the name-based files back.
 
-**Your brother cannot connect, or it is slow.** Ask him to open **Settings → Test and report** in Sarv VPN
+**Your brother cannot connect, or it is slow.** Ask him to open **Settings → Test and report** in Shabtab
 (1.2.0 or newer) and send you the result. It has no addresses or keys in it. How to read it:
 
 | The report says | Likely reason |
@@ -376,7 +377,7 @@ working place is enough. If none works, check the internet connection, then turn
 1. Check each rule in Step 7: right ports, right protocol (TCP vs UDP), right PC address.
 2. Check the PC's address has not changed (Step 6).
 3. **Check for CGNAT.** Compare the "WAN" or "Internet" address on the router's status page with the
-   "Public address" in `Sarv Server Status.cmd`. If they differ, or the router's starts with `100.64`
+   "Public address" in `Shabtab Home Status.cmd`. If they differ, or the router's starts with `100.64`
    to `100.127`, your ISP shares one address between many homes and nobody can reach you from outside.
    Call the ISP and ask for a **public IPv4 address** (often free, sometimes a small fee).
 4. Some ISPs block incoming connections on port 443. The alternate REALITY port still works if so.
@@ -400,18 +401,18 @@ does** → **Do nothing** when plugged in.
 If the links leak to someone you do not trust, make new keys. Everyone, including your brother, needs
 the new links afterwards.
 
-1. Run `Uninstall Sarv Server.cmd`.
+1. Run `Uninstall Shabtab Home.cmd`.
 2. Delete `state.env`, `updates.env` and `updates-key.pem` in `C:\ProgramData\Sarv-Server\` (click
    Continue if asked for permission). Also delete the folder `C:\Users\<your name>\.sarv-server` if you
    made it in Step 3, or setup imports the old keys again.
-3. Run `Setup Sarv Server.cmd`. Ports and keys are new: update the router (Step 7).
+3. Run `Setup Shabtab Home.cmd`. Ports and keys are new: update the router (Step 7).
 4. If you use link updates, run `Turn On Link Updates.cmd` again.
 5. Send the new links **by hand**. Link updates cannot do it this time: whoever has the old links could
    read them there too.
 
 ## Removing it completely
 
-1. Run `Uninstall Sarv Server.cmd`.
+1. Run `Uninstall Shabtab Home.cmd`.
 2. Delete `C:\ProgramData\Sarv-Server` and the `VPN-main` folder.
 3. Remove the four port-forwarding rules on the router.
 4. Optional: put sleep back in Settings → System → Power.

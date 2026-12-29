@@ -17,7 +17,7 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$DIR/lib.sh"
 
 if is_wsl; then
-    fail "On Windows, use the native Windows setup instead: vpn3-setup/windows/Setup Sarv Server.cmd"
+    fail "On Windows, use the native Windows setup instead: vpn3-setup/windows/Setup Shabtab Home.cmd"
 fi
 
 install_macos() {
@@ -57,7 +57,7 @@ install_linux() {
     unit=$(mktemp)
     cat > "$unit" <<EOF
 [Unit]
-Description=Sarv multi-protocol VPN server (sing-box)
+Description=Shabtab Home multi-protocol VPN server (sing-box)
 After=network-online.target
 Wants=network-online.target
 

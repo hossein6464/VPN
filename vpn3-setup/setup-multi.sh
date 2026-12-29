@@ -6,7 +6,7 @@
 #   1. VLESS + REALITY on TCP 443        looks like a normal TLS 1.3 visit to a real website
 #   2. VLESS + REALITY on a second port  same thing, for when 443 to this address is interfered with
 #   3. Hysteria2 (UDP, obfuscated)       fastest on lossy links, when the carrier passes UDP
-#   4. Shadowsocks 2022                  compatible with the current Sarv app
+#   4. Shadowsocks 2022                  compatible with the current Shabtab app
 #
 # Usage:
 #   bash vpn3-setup/setup-multi.sh              first run generates secrets; later runs reuse them
@@ -71,7 +71,7 @@ if ! echo | openssl s_client -connect "$REALITY_SNI:443" -servername "$REALITY_S
 fi
 
 cat > "$STATE_FILE" <<EOF
-# Sarv multi-protocol server state. Generated; keep private.
+# Shabtab Home multi-protocol server state. Generated; keep private.
 SERVER_HOST="$SERVER_HOST"
 REALITY_PORT=$REALITY_PORT
 REALITY_ALT_PORT=$REALITY_ALT_PORT
@@ -127,7 +127,7 @@ print_client_summary "$HOST"
 echo ""
 if is_wsl; then
     warn "On Windows, the native setup is simpler and more reliable than WSL:"
-    echo "   double-click vpn3-setup\\windows\\Setup Sarv Server.cmd"
+    echo "   double-click vpn3-setup\\windows\\Setup Shabtab Home.cmd"
     echo "   It installs sing-box for Windows, opens the firewall, starts at boot, and carries all four"
     echo "   paths (WSL on Windows 10 cannot forward UDP, so Hysteria2 would not work)."
     echo "   To keep these links, it imports this server's secrets: copy ~/.sarv-server to"

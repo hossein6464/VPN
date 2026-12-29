@@ -38,11 +38,12 @@ Plus a Kotlin/Gradle scaffold (`app/` + `utils/`) for a future Android client. N
 
 ## Key Conventions
 
+- **Names**: the product is Shabtab (app) and Shabtab Home (server), formerly Sarv. Only what people read was renamed. Never rename the identifiers: `~/.sarv-server`, `C:\ProgramData\Sarv-Server`, `sarv-server.ps1`, service and task names, the `sarv://` scheme, the `SARV1`/`SARV-LINKS` message format, the `Sarv-1-...` link names (the app matches servers by them) and the app id `diana.soleil.design.sarv`.
 - **`.cmd` files must use CRLF** (`.gitattributes` enforces it); keep `sarv-server.ps1` ASCII-only (Windows PowerShell 5.1 reads BOM-less files as ANSI) and write files from it with UTF-8 no BOM + LF.
 - **Shell scripts must use LF line endings** — `.gitattributes` enforces `eol=lf` for `*.sh`. CRLF breaks bash in WSL2.
 - **VPN1 state**: `~/.shadowsocks-vpn/` — `server.conf`, `ss-server.pid`, `ss-server.log`, `connection-info.txt`. Scripts are idempotent.
 - **VPN3 state**: `~/.sarv-server/` (Windows: `C:\ProgramData\Sarv-Server\`, Administrators-only ACL; same `state.env` format, so state moves between OSes) — `state.env` (secrets, ports; chmod 600), `server.json` (regenerated from state on every start), `client/` (links, subscription, sing-box profile, QR codes). Edit `state.env`, never `server.json`.
-- **VPN3 link formats** must stay in step with the Sarv app's parser (`shared/.../ShareLink.kt` in the RezaVPN repo): `vless://…security=reality…`, `hysteria2://…pinPubSHA256=…`, SIP002 `ss://method:pct-encoded-password@…`.
+- **VPN3 link formats** must stay in step with the Shabtab app's parser (`shared/.../ShareLink.kt` in the RezaVPN repo): `vless://…security=reality…`, `hysteria2://…pinPubSHA256=…`, SIP002 `ss://method:pct-encoded-password@…`.
 - **Link update message format** (`SARV1.<key>.<body>.<signature>`) lives in three places that must change together: `updates-multi.sh`, `sarv-server.ps1`, and the app's `UpdateFeed.kt` / `FeedCrypto.kt`. The app's `FeedCryptoTest` opens a real message from each script; regenerate its fixtures with throwaway keys and a fake IP.
 - **VPN3 must keep the `ip_is_private → reject` route rule**: without it anyone holding a link can reach the home LAN.
 - **VPN2 state**: `~/.dnstt-vpn/` (local) + `/etc/dnstt/` (system). Managed by systemd service `dnstt-server`.
@@ -70,7 +71,7 @@ bash vpn-setup/start-vpn.sh              # Start (config must exist)
 bash vpn-setup/stop-vpn.sh               # Stop
 bash vpn-setup/status-vpn.sh             # Status + active connections
 
-# VPN3 — multi-protocol sing-box (macOS/Linux; Windows: double-click vpn3-setup\windows\Setup Sarv Server.cmd)
+# VPN3 — multi-protocol sing-box (macOS/Linux; Windows: double-click vpn3-setup\windows\Setup Shabtab Home.cmd)
 bash vpn3-setup/setup-multi.sh           # full setup + start (idempotent)
 bash vpn3-setup/test-multi.sh            # E2E over loopback, all four paths
 bash vpn3-setup/status-multi.sh          # status, no secrets

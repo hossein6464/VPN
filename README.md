@@ -1,4 +1,10 @@
-# 🔐 Personal VPN Server
+<img src="assets/shabtab-home.png" width="112" alt="A firefly in a house">
+
+# Shabtab Home
+
+The server half of **Shabtab** (شب‌تاب, "firefly"): a small light that shows best in the dark. It was
+called Sarv until December 2026, and folders, `sarv://` links and Windows task names still use that name.
+
 
 A self-hosted VPN server for getting a family member past internet censorship. Runs natively on
 Windows, macOS or Linux. Three setups live here:
@@ -11,13 +17,13 @@ Windows, macOS or Linux. Three setups live here:
 
 Step-by-step guides: **[Windows](SETUP_WINDOWS.md)** · **[macOS](SETUP_MACOS.md)** ·
 **[Linux](SETUP_LINUX.md)**. In short, on Windows double-click
-`vpn3-setup\windows\Setup Sarv Server.cmd`; on macOS or Linux:
+`vpn3-setup\windows\Setup Shabtab Home.cmd`; on macOS or Linux:
 
 ```bash
 bash vpn3-setup/setup-multi.sh     # recommended
 ```
 
-The person connecting uses the Sarv VPN Android app (separate repository) or any client that reads
+The person connecting uses the Shabtab Android app (separate repository) or any client that reads
 `vless://`, `hysteria2://` and `ss://` links. A Persian guide for them is in
 [CLIENT_GUIDE.fa.md](CLIENT_GUIDE.fa.md).
 
@@ -251,7 +257,7 @@ Requires **Java 23** (auto-downloaded via Foojay toolchain plugin).
 
 ## 📱 Android App
 
-Sarv VPN (repository `RezaVPN`) connects to all three VPN3 protocols and to VPN1. Paste the contents of
+Shabtab (repository `RezaVPN`) connects to all three VPN3 protocols and to VPN1. Paste the contents of
 `~/.sarv-server/client/subscription.txt` into it and tap Connect.
 
 ## License
